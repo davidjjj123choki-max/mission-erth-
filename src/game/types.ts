@@ -100,20 +100,34 @@ export interface ElementSceneState {
   stepIndex: number;     // 0..9 during interactive tasks
   stepTotal: number;     // 10
   disasterStageIndex: number; // which visual disaster index to render on wrong choice
-  revealActive: boolean; // true during 3.5s full-screen animated reveal AFTER answering
+  revealActive: boolean; // true during full-screen animated reveal AFTER answering
   revealKind: 'idle' | 'correct' | 'wrong';
-  revealProgress: number; // 0..1 over 3.5 seconds
+  revealProgress: number; // 0..1 over reveal duration
+  activeEffectId: string;     // exact 1-to-1 effectId sent from clicked option to Canvas renderer
+  activeReactionText: string; // exact reaction text matching the clicked option
+  stereoMode?: StereoMode;
+  stereoDepth?: number; // 0..100 slider controlling stereoscopic parallax strength
+}
+
+export type StereoMode = '2d' | 'sbs' | 'anaglyph';
+
+export type ParticleTheme = 'rock' | 'water' | 'gas' | 'crystal';
+
+export interface TaskOption {
+  text: string;         // clean Bulgarian button label (zero emojis!)
+  effectId: string;     // exact 1-to-1 Canvas animation effect triggered by clicking THIS option
+  reactionText: string; // concise cause-and-effect Bulgarian reaction caption (zero spoilers on wrong!)
 }
 
 export interface InteractiveTask {
   id: string;
   prompt: string;
-  options: string[];          // ZERO emojis on unclicked buttons!
+  options: TaskOption[];      // EXACTLY 1-to-1 effectId + reactionText on every option!
   correctIndex: number;       // shuffled deterministically
   correctFeedback: string;    // clean Bulgarian feedback shown in top pill
-  wrongFeedback: string;      // clean Bulgarian feedback shown in top pill
-  targetStageIndex: number;   // canvas visual stage to advance to on correct answer
-  disasterStageIndex: number; // canvas disaster stage to trigger on wrong answer
+  wrongFeedback: string;      // clean Bulgarian feedback shown in top pill (non-spoiler hint)
+  targetStageIndex: number;   // default canvas visual stage to advance to on correct answer
+  disasterStageIndex: number; // fallback canvas disaster stage
   progressValue: number;      // 0.1..1.0 evolving scene progress
 }
 
@@ -203,6 +217,17 @@ export interface AtmosphereLayer {
   color: string;
 }
 
+export interface CustomLessonTask {
+  id: string;
+  prompt: string;
+  options: TaskOption[];
+  correctIndex: number;
+  correctFeedback: string;
+  wrongFeedback: string;
+  targetStageIndex: number;
+  disasterStageIndex: number;
+}
+
 export interface MissionData {
   id: MissionId;
   episodeId: EpisodeId;
@@ -218,6 +243,7 @@ export interface MissionData {
   effectOnComplete?: 'ozone' | 'rainbow' | 'earth_sync' | 'volcano_calm' | 'finale';
   miniGame: MiniGameData;
   quiz: QuizQuestion[];
+  customTasks?: CustomLessonTask[];
 }
 
 export interface MissionProgress {

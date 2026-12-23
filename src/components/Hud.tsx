@@ -11,8 +11,15 @@ import {
   CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
+import { StereoToggle } from './StereoToggle';
 import { getGradeForMission, getGradeLabel } from '../game/rules';
-import type { ElementSceneState, InteractiveTask, LessonFlowData, MissionData } from '../game/types';
+import type {
+  ElementSceneState,
+  InteractiveTask,
+  LessonFlowData,
+  MissionData,
+  StereoMode,
+} from '../game/types';
 
 export interface FeedbackPillState {
   kind: 'correct' | 'wrong';
@@ -27,6 +34,8 @@ interface HudProps {
   muted: boolean;
   animPlaying: boolean;
   isFullscreen: boolean;
+  stereoMode: StereoMode;
+  onChangeStereoMode: (mode: StereoMode) => void;
   introActive: boolean;
   introProgress: number; // 0..1
   revealActive: boolean;
@@ -55,6 +64,8 @@ export function Hud({
   muted,
   animPlaying,
   isFullscreen,
+  stereoMode,
+  onChangeStereoMode,
   introActive,
   introProgress,
   revealActive,
@@ -127,6 +138,8 @@ export function Hud({
 
         {/* Top-Right: AAA Sci-Fi Control Strip (zero emojis, zero avatars!) */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <StereoToggle mode={stereoMode} onChange={onChangeStereoMode} />
+
           <button
             type="button"
             tabIndex={-1}
@@ -378,6 +391,7 @@ export function Hud({
                   key={`${currentTask.id}_${idx}`}
                   type="button"
                   data-testid={`choice-btn-${idx}`}
+                  data-effect-id={opt.effectId}
                   disabled={stepResolved}
                   onClick={(e) => {
                     e.currentTarget.blur();
@@ -385,7 +399,7 @@ export function Hud({
                   }}
                   className={`cursor-pointer rounded-xl border px-4 py-3 text-left text-sm font-bold leading-snug transition-colors disabled:cursor-default md:text-[15px] ${btnStyle}`}
                 >
-                  {opt}
+                  {opt.text}
                 </button>
               );
             })}

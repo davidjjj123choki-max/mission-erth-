@@ -1,4 +1,5 @@
 import type { EpisodeData, MissionData } from '../game/types';
+import { GRADE9_CUSTOM_TASKS } from './grade9CustomTasks';
 
 export const SEASON_2_EPISODE: EpisodeData = {
   id: 's2',
@@ -17,8 +18,8 @@ export const SEASON_2_MISSIONS: MissionData[] = [
     briefing: 'Свържи държавите и световните забележителности — внимавай да не телепортираш Айфеловата кула в Токио!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Айфелова кула в Токио 😭', shortNote: 'Ха-ха! Айфеловата кула се озова до връх Фуджи в Япония! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Точни столици ✨', shortNote: 'Париж — Франция, Токио — Япония, Вашингтон — САЩ! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Айфелова кула в Токио', shortNote: 'Айфеловата кула се озова до връх Фуджи в Япония!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Точни столици', shortNote: 'Париж — Франция, Токио — Япония, Вашингтон — САЩ!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Държава и столица', instruction: 'Свържи обекта с точната страна.',
@@ -35,6 +36,7 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Коя е столицата на Япония?', options: ['Токио', 'Пекин', 'Сеул', 'Банкок'], correct: 0 },
       { q: 'Коя е столицата на Франция?', options: ['Париж', 'Лондон', 'Рим', 'Мадрид'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_1,
   },
   {
     id: 's9_2', episodeId: 's2', grade: 9, sceneKey: 's9_gov', code: '9.2',
@@ -44,8 +46,8 @@ export const SEASON_2_MISSIONS: MissionData[] = [
     briefing: 'Различи републики, монархии и федерации — коронясването на крал в република буди забавни протести!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Крал в република 😭', shortNote: 'Гражданите излязоха с плакати „Искаме президент, не корона!“ 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Точна форма ✨', shortNote: 'Републиките избират президент/парламент, а монархиите имат крал! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Крал в република', shortNote: 'Гражданите излязоха с плакати „Искаме президент, не корона!“', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Точна форма', shortNote: 'Републиките избират президент/парламент, а монархиите имат крал!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Република или Монархия?', instruction: 'Определи формата на управление.',
@@ -63,6 +65,7 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Какво означава унитарна държава?', options: ['Единна система на управление и закони', 'Обединение на щати със свои закони', 'Само островна държава', 'Без парламент'], correct: 0 },
       { q: 'Коя държава е пример за конституционна монархия?', options: ['Испания', 'Франция', 'САЩ', 'България'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_2,
   },
   {
     id: 's9_3', episodeId: 's2', grade: 9, sceneKey: 's9_orgs', code: '9.3',
@@ -72,8 +75,8 @@ export const SEASON_2_MISSIONS: MissionData[] = [
     briefing: 'Свържи държавите с правилните международни съюзи без дипломатическо объркване!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Грешно насочване 😭', shortNote: 'Дипломатите объркаха залите и документите! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Глобален съюз ✨', shortNote: 'ООН (193 държави), ЕС (27) и НАТО работят за мир и развитие! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Грешно насочване', shortNote: 'Дипломатите объркаха залите и документите!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Глобален съюз', shortNote: 'ООН (193 държави), ЕС (27) и НАТО работят за мир и развитие!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Функция на организацията', instruction: 'Свържи съюза с мисията му.',
@@ -91,6 +94,7 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Кой град е административен център на ЕС?', options: ['Брюксел', 'Берлин', 'Виена', 'София'], correct: 0 },
       { q: 'Колко държави членуват в ООН?', options: ['193', '27', '50', '100'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_3,
   },
   {
     id: 's9_4', episodeId: 's2', grade: 9, sceneKey: 's9_pop_move', code: '9.4',
@@ -100,8 +104,8 @@ export const SEASON_2_MISSIONS: MissionData[] = [
     briefing: 'Балансирай гъстотата на населението — пренаселването на един остров го потапя!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Пренаселен остров 😭', shortNote: 'Ой! Всички се струпаха на един остров и той потъва! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Балансирано население ✨', shortNote: '8+ милиарда души, живеещи равномерно по плодородните низини и брегове! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Пренаселен остров', shortNote: 'Всички се струпаха на един остров и инфраструктурата не издържа!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Балансирано население', shortNote: '8+ милиарда души, живеещи равномерно по плодородните низини и брегове!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Гъстота на населението', instruction: 'Разпредели районите.',
@@ -118,6 +122,7 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Какво означава естествен прираст?', options: ['Раждаемост минус смъртност', 'Имиграция минус емиграция', 'Брой градове', 'Гъстота на квадратен км'], correct: 0 },
       { q: 'Кой континент има най-висок естествен прираст?', options: ['Африка', 'Европа', 'Северна Америка', 'Австралия'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_4,
   },
   {
     id: 's9_5', episodeId: 's2', grade: 9, sceneKey: 's9_pop_struct', code: '9.5',
@@ -127,8 +132,8 @@ export const SEASON_2_MISSIONS: MissionData[] = [
     briefing: 'Сравни младата растяща пирамида със застаряващата обърната пирамида, която опразва училищата!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Обърната пирамида 😭', shortNote: 'Ох! Училищата останаха празни без деца! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Балансирана пирамида ✨', shortNote: 'Здравословно съотношение между деца, работещи и възрастни! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Обърната пирамида', shortNote: 'Тясна основа и широк връх — застаряващо население и празни училища!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Балансирана пирамида', shortNote: 'Здравословно съотношение между деца, работещи и възрастни!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Световни езици и религии', instruction: 'Свържи понятието.',
@@ -145,6 +150,7 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Кой континент застарява най-бързо?', options: ['Европа', 'Африка', 'Южна Америка', 'Океания'], correct: 0 },
       { q: 'Какво означава работоспособна възраст?', options: ['Хората между ~15 и 64 години', 'Само деца под 10 г.', 'Само пенсионери', 'Само студенти'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_5,
   },
   {
     id: 's9_6', episodeId: 's2', grade: 9, sceneKey: 's9_cities', code: '9.6',
@@ -154,8 +160,8 @@ export const SEASON_2_MISSIONS: MissionData[] = [
     briefing: 'Развий селото в умен мегаград — небостъргачи без пътища и паркове правят гигантско задръстване и смог!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Без паркове и пътища 😭', shortNote: 'Гигантско задръстване и гъст смог задушиха града! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Умен зелен мегаград ✨', shortNote: 'Електротранспорт, паркове и чист въздух за милиони жители! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Без паркове и пътища', shortNote: 'Червени зони на задръствания и гъст смог задушиха града!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Умен зелен мегаград', shortNote: 'Зелени транспортни артерии, електротранспорт и чист въздух!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'order', title: 'Еволюция на селищата', instruction: 'Подреди от най-малкото към най-голямото.',
@@ -174,17 +180,18 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Какво е мегалополис?', options: ['Сливане на няколко огромни агломерации', 'Планинско село', 'Пустинен оазис', 'Остров'], correct: 0 },
       { q: 'Какъв е делът на градското население в света днес?', options: ['Около 57%', 'Около 10%', 'Около 95%', 'Около 25%'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_6,
   },
   {
     id: 's9_7', episodeId: 's2', grade: 9, sceneKey: 's9_economy', code: '9.7',
-    shortTitle: '9.7 Световно стопанство',
-    title: 'Световно стопанство – същност и фактори',
+    shortTitle: '9.7 Ресурси и енергетика',
+    title: 'Природни ресурси, стопанство и енергетика',
     subtitle: '9. клас · Урок 7',
-    briefing: 'Свържи ресурси, работна сила, капитал и енергия — завод без ток спира цялата мрежа!',
+    briefing: 'Сравни енергийния срив при изчерпани горива с прехода към вятърни турбини, соларни паркове и ВЕЦ!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Завод без ток 😭', shortNote: 'ЩРАК! Цялата електрическа мрежа угасна! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Пълна верига ✨', shortNote: 'Ресурси + труд + технологии + енергия движат световния растеж! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Изчерпани горива', shortNote: 'Електроцентралите и градската мрежа угаснаха в пълен мрак!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Преход към ВЕИ', shortNote: 'Вятърни турбини, соларни паркове и ВЕЦ захранват чистата мрежа!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Икономически сектори', instruction: 'Свържи дейността със сектора.',
@@ -202,6 +209,7 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Кои компании работят в много държави едновременно?', options: ['Транснационални (ТНК)', 'Местни фурни', 'Училищни клубове', 'Малки ферми'], correct: 0 },
       { q: 'Към кой сектор спада образованието?', options: ['Третичен', 'Първичен', 'Вторичен', 'Добивен'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_7,
   },
   {
     id: 's9_8', episodeId: 's2', grade: 9, sceneKey: 's9_primary', code: '9.8',
@@ -211,8 +219,8 @@ export const SEASON_2_MISSIONS: MissionData[] = [
     briefing: 'Отглеждай културите в точния климат — бананите в Сибир замръзват мигновено!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Банани в Сибир 😭', shortNote: 'Брр! Банановата палма се превърна в ледена скулптура! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Точна климатична зона ✨', shortNote: 'Банани в тропиците, пшеница в умерения пояс — богата реколта! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Банани в Сибир', shortNote: 'Банановата палма се превърна в ледена скулптура от студа!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Точна климатична зона', shortNote: 'Банани в тропиците, пшеница в умерения пояс — богата реколта!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Къде расте?', instruction: 'Избери точния пояс.',
@@ -229,6 +237,7 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Коя култура изисква топъл екваториален климат?', options: ['Какао и банани', 'Ръж', 'Лен', 'Пшеница'], correct: 0 },
       { q: 'Какво означава животновъдство?', options: ['Отглеждане на домашни животни', 'Отглеждане на царевица', 'Копаене на въглища', 'Риболов в океана'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_8,
   },
   {
     id: 's9_9', episodeId: 's2', grade: 9, sceneKey: 's9_secondary', code: '9.9',
@@ -238,8 +247,8 @@ export const SEASON_2_MISSIONS: MissionData[] = [
     briefing: 'Премини от сажди и въглища към чисти вятърни турбини и слънчеви паркове!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Само въглища 😭', shortNote: 'Ох! Черни сажди покриха цялата карта! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'ВЕИ и АЕЦ баланс ✨', shortNote: 'Чиста, мощна и надеждна индустриална енергетика! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Само въглища', shortNote: 'Черни сажди покриха цялата индустриална карта!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'ВЕИ и АЕЦ баланс', shortNote: 'Чиста, мощна и надеждна индустриална енергетика!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Енергийни източници', instruction: 'Определи вида.',
@@ -256,17 +265,18 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Какво означава ТЕЦ?', options: ['Топлоелектрическа централа', 'Телевизионен център', 'Туристически еко център', 'Транспортна електрическа централа'], correct: 0 },
       { q: 'Кой сектор преработва суровините в готови стоки?', options: ['Вторичен', 'Първичен', 'Третичен', 'Природен'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_9,
   },
   {
     id: 's9_10', episodeId: 's2', grade: 9, sceneKey: 's9_tertiary', code: '9.10',
     shortTitle: '9.10 Третичен сектор',
     title: 'Третичен сектор (Транспорт, търговия и туризъм)',
     subtitle: '9. клас · Урок 10',
-    briefing: 'Насочвай кораби и високоскоростни влакове по точните маршрути — не пускай круизен кораб през Сахара!',
+    briefing: 'При затворен Суецки или Панамски канал корабите заобикалят цели континенти — активирай златните коридори!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Кораб в Сахара 😭', shortNote: 'Капитане! Круизният кораб заседна право в пясъчните дюни! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Морски и жп коридори ✨', shortNote: 'Над 80% от стоките пътуват гладко по световните океани! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Блокиран канал', shortNote: 'Корабите заобикалят цели континенти и веригите почервеняват!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Златни коридори', shortNote: 'Морските, въздушните и жп артерии работят в синхрон!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Подходящ транспорт', instruction: 'Избери вида транспорт.',
@@ -283,17 +293,18 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Коя индустрия предлага почивки и културни обиколки?', options: ['Туризмът', 'Металургията', 'Минното дело', 'Лесовъдството'], correct: 0 },
       { q: 'Кой европейски регион е световен лидер в туризма?', options: ['Европа', 'Антарктида', 'Арктика', 'Гренландия'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_10,
   },
   {
     id: 's9_11', episodeId: 's2', grade: 9, sceneKey: 's9_eur_asia', code: '9.11',
     shortTitle: '9.11 Европа и Азия',
     title: 'Регионална география: Европа и Азия',
     subtitle: '9. клас · Урок 11',
-    briefing: 'Свържи икономическите центрове и технологичните гиганти на Европа и Азия!',
+    briefing: 'Приближи картата и свържи финансите на Европа с технологичните гиганти на Източна Азия!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Объркан регион 😭', shortNote: 'Хм, Берлин и Токио не са на един и същи континент! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Европа и Азия ✨', shortNote: 'ЕС, Париж и Берлин в Европа; Токио, Шанхай и Сингапур в Азия! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Объркан регион', shortNote: 'Берлин и Токио не са на един и същи континент!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Европа и Азия', shortNote: 'ЕС, Париж и Берлин в Европа; Токио, Шанхай и Сингапур в Азия!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Европа или Азия?', instruction: 'Разпредели градовете.',
@@ -310,6 +321,7 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Кой е най-високият връх на Земята?', options: ['Еверест (8849 м)', 'Монблан', 'Мусала', 'Аконкагуа'], correct: 0 },
       { q: 'Коя азиатска страна е известна с влаковете Шинкансен?', options: ['Япония', 'Индия', 'Иран', 'Саудитска Арабия'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_11,
   },
   {
     id: 's9_12', episodeId: 's2', grade: 9, sceneKey: 's9_americas', code: '9.12',
@@ -319,8 +331,8 @@ export const SEASON_2_MISSIONS: MissionData[] = [
     briefing: 'Пътувай от Силициевата долина през Панамския канал до Амазония и Андите!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Объркан континент 😭', shortNote: 'Оп! Андите не минават през Канада! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Север и Юг на място ✨', shortNote: 'Силициевата долина в САЩ, Амазония и Андите в Южна Америка! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Объркан континент', shortNote: 'Андите не минават през Канада!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Север и Юг на място', shortNote: 'Силициевата долина в САЩ, Амазония и Андите в Южна Америка!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Северна или Южна Америка?', instruction: 'Разпредели обектите.',
@@ -337,17 +349,18 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Коя е най-голямата страна в Южна Америка?', options: ['Бразилия', 'Чили', 'Уругвай', 'Боливия'], correct: 0 },
       { q: 'Коя река образува най-голямата екваториална гора?', options: ['Амазонка', 'Мисисипи', 'Колорадо', 'Сейнт Лорънс'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_12,
   },
   {
     id: 's9_13', episodeId: 's2', grade: 9, sceneKey: 's9_afr_aus', code: '9.13',
     shortTitle: '9.13 Африка и Австралия',
     title: 'Регионална география: Африка, Австралия и Океания',
     subtitle: '9. клас · Урок 13',
-    briefing: 'Свържи Сахара, Нил, Аутбек и Големия бариерен риф — не слагай пингвини в Сахара с вентилатори!',
+    briefing: 'Свържи Сахара, Нил, ресурсите на Африка и Големия бариерен риф край Австралия!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Пингвини в Сахара 😭', shortNote: 'Бедните пингвини се разхлаждат с вентилатори в Сахара! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Точни екосистеми ✨', shortNote: 'Нил и Сахара в Африка, рифовете и кенгурутата в Австралия! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Пингвини в Сахара', shortNote: 'Бедните пингвини се разхлаждат с вентилатори в Сахара!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Точни екосистеми', shortNote: 'Нил и Сахара в Африка, рифовете и Аутбек в Австралия!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Африка или Австралия?', instruction: 'Свържи символа с континента.',
@@ -364,17 +377,18 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Къде се намира Големият бариерен риф?', options: ['Край Австралия', 'В Черно море', 'В Средиземно море', 'В Балтийско море'], correct: 0 },
       { q: 'Коя река протича през Египет?', options: ['Нил', 'Амазонка', 'Волга', 'Дунав'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_13,
   },
   {
     id: 's9_14', episodeId: 's2', grade: 9, sceneKey: 's9_global', code: '9.14',
     shortTitle: '9.14 Глобални проблеми',
     title: 'Глобални и регионални проблеми на съвременния свят',
     subtitle: '9. клас · Урок 14',
-    briefing: 'Реши климатичната криза, бедността и изчерпването на ресурсите чрез устойчив избор!',
+    briefing: 'Реши климатичната криза, пластмасата в океаните и изчерпването на ресурсите чрез устойчив избор!',
     maxPoints: 100,
     animationStages: [
-      { id: 'err', label: 'Неустойчив свят 😭', shortNote: 'Ох! Топлината расте, отпадъците се трупат, горите изчезват! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Устойчив зелен свят ✨', shortNote: 'Кръгова икономика, чиста енергия и грижа за бъдещето! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Неустойчив свят', shortNote: 'Топлината расте, отпадъците се трупат, горите изчезват!', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Устойчив зелен свят', shortNote: 'Кръгова икономика, чиста енергия и грижа за бъдещето!', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Проблем или решение?', instruction: 'Разпредели действията.',
@@ -391,5 +405,6 @@ export const SEASON_2_MISSIONS: MissionData[] = [
       { q: 'Коя е най-добрата първа стъпка при управление на отпадъци?', options: ['Намаляване на отпадъка', 'Изгаряне', 'Депониране', 'Хвърляне в реката'], correct: 0 },
       { q: 'Какво е кръгова икономика?', options: ['Повторна употреба и рециклиране', 'Еднократно изхвърляне', 'Само добив', 'Забрана на ВЕИ'], correct: 0 },
     ],
+    customTasks: GRADE9_CUSTOM_TASKS.s9_14,
   },
 ];

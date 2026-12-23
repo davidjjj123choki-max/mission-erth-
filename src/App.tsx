@@ -7,7 +7,7 @@ import { ResultsScreen } from './components/ResultsScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { AnimationEngine } from './game/animationEngine';
 import { SoundEngine } from './game/audio';
-import { buildTenStepLessonFlow } from './game/lessonFlow';
+import { buildTenStepLessonFlow, getEffectPayload } from './game/lessonFlow';
 import {
   SHOWCASE_MISSION_ID,
   calculateAverageGrade,
@@ -30,6 +30,7 @@ import type {
   MissionId,
   MissionProgress,
   RubricCriterion,
+  StereoMode,
 } from './game/types';
 
 const EPISODES: EpisodeData[] = ALL_EPISODES;
@@ -46,6 +47,24 @@ const RUBRIC: RubricCriterion[] = [
 ];
 
 const GRADEBOOK_STORAGE_KEY = 'earth_explorer_10step_v4';
+const STEREO_STORAGE_KEY = 'earth_explorer_stereo_v1';
+
+function loadStereoSettings(): { mode: StereoMode; depth: number } {
+  try {
+    const raw = window.localStorage.getItem(STEREO_STORAGE_KEY);
+    if (!raw) return { mode: '2d', depth: 55 };
+    const parsed = JSON.parse(raw) as { mode?: string; depth?: number };
+    const mode: StereoMode =
+      parsed.mode === 'sbs' || parsed.mode === 'anaglyph' ? parsed.mode : '2d';
+    const depth =
+      typeof parsed.depth === 'number' && Number.isFinite(parsed.depth)
+        ? Math.max(0, Math.min(100, parsed.depth))
+        : 55;
+    return { mode, depth };
+  } catch {
+    return { mode: '2d', depth: 55 };
+  }
+}
 
 function createInitialElementState(missionId: MissionId, introActive = true): ElementSceneState {
   const m = MISSIONS.find((item) => item.id === missionId);
@@ -80,6 +99,10 @@ function createInitialElementState(missionId: MissionId, introActive = true): El
     stepIndex: 0,
     stepTotal: 10,
     disasterStageIndex: 0,
+    activeEffectId: '',
+    activeReactionText: '',
+    stereoMode: '2d',
+    stereoDepth: 55,
   };
 }
 
@@ -137,6 +160,32 @@ export default function App() {
     createInitialElementState(SHOWCASE_MISSION_ID, true)
   );
   const [muted, setMuted] = useState(false);
+  const [stereoSettings, setStereoSettings] = useState<{ mode: StereoMode; depth: number }>(() =>
+    loadStereoSettings()
+  );
+  const stereoMode = stereoSettings.mode;
+  const stereoDepth = stereoSettings.depth;
+
+  useEffect(() => {
+    setElementState((prev) =>
+      prev.stereoMode === stereoMode && prev.stereoDepth === stereoDepth
+        ? prev
+        : { ...prev, stereoMode, stereoDepth }
+    );
+    try {
+      window.localStorage.setItem(STEREO_STORAGE_KEY, JSON.stringify({ mode: stereoMode, depth: stereoDepth }));
+    } catch {
+      // ignore storage errors
+    }
+  }, [stereoMode, stereoDepth]);
+
+  const handleChangeStereoMode = useCallback((mode: StereoMode) => {
+    setStereoSettings((prev) => ({ ...prev, mode }));
+  }, []);
+
+  const handleChangeStereoDepth = useCallback((depth: number) => {
+    setStereoSettings((prev) => ({ ...prev, depth: Math.max(0, Math.min(100, depth)) }));
+  }, []);
 
   const phaseRef = useRef<GamePhase>(phase);
   const pendingGradeRef = useRef<LessonGrade | null>(pendingGrade);
@@ -348,6 +397,8 @@ export default function App() {
           mistakeActive: false,
           mistakeText: '',
           sparkleActive: false,
+          activeEffectId: '',
+          activeReactionText: '',
         }));
       } else {
         // Return calmly to the same question so the student can try again!
@@ -359,6 +410,8 @@ export default function App() {
           mistakeActive: false,
           mistakeText: '',
           sparkleActive: false,
+          activeEffectId: '',
+          activeReactionText: '',
         }));
       }
     },
@@ -495,6 +548,8 @@ export default function App() {
       stageParam: 0.1,
       mistakeActive: false,
       sparkleActive: false,
+      activeEffectId: '',
+      activeReactionText: '',
     }));
   }, [activeMission.animationStages]);
 
@@ -502,7 +557,9 @@ export default function App() {
     (optionIndex: number, task: InteractiveTask) => {
       if (stepResolved || revealActive) return;
 
-      if (optionIndex === task.correctIndex) {
+      const payload = getEffectPayload(task, optionIndex);
+
+      if (payload.isCorrect) {
         playSound('correct');
         const earnedPoint = !stepMissedOnce;
         setStepScores((prev) => {
@@ -513,18 +570,20 @@ export default function App() {
         });
         setChosenCorrectOption(optionIndex);
         setStepResolved(true);
-        setFeedbackPill({ kind: 'correct', text: task.correctFeedback });
+        setFeedbackPill({ kind: 'correct', text: payload.reactionText || task.correctFeedback });
         setRevealActive(true);
         setRevealKind('correct');
         setRevealProgress(0);
         setElementState((prev) => ({
           ...prev,
-          stageIndex: task.targetStageIndex,
+          stageIndex: payload.stageIndex,
           stageParam: task.progressValue,
           stepIndex,
           revealActive: true,
           revealKind: 'correct',
           revealProgress: 0,
+          activeEffectId: payload.effectId,
+          activeReactionText: payload.reactionText,
           mistakeActive: false,
           mistakeText: '',
           sparkleActive: true,
@@ -534,17 +593,19 @@ export default function App() {
         playSound('wrong');
         setStepMissedOnce(true);
         setWrongOptions((prev) => (prev.includes(optionIndex) ? prev : [...prev, optionIndex]));
-        setFeedbackPill({ kind: 'wrong', text: task.wrongFeedback });
+        setFeedbackPill({ kind: 'wrong', text: payload.reactionText || task.wrongFeedback });
         setRevealActive(true);
         setRevealKind('wrong');
         setRevealProgress(0);
         setElementState((prev) => ({
           ...prev,
-          stageIndex: task.disasterStageIndex,
-          disasterStageIndex: task.disasterStageIndex,
+          stageIndex: payload.stageIndex,
+          disasterStageIndex: payload.stageIndex,
           revealActive: true,
           revealKind: 'wrong',
           revealProgress: 0,
+          activeEffectId: payload.effectId,
+          activeReactionText: payload.reactionText,
           mistakeActive: true,
           mistakeText: '',
           mistakeTimer: Date.now(),
@@ -608,13 +669,13 @@ export default function App() {
     setMuted(next);
   }, []);
 
-  return (
-    <div className="relative h-full w-full overflow-hidden bg-[#06101b]">
-      <div ref={mountRef} className="fixed inset-0 h-full w-full" />
-
+  const uiContent = (
+    <>
       {phase === 'title' && (
         <TitleScreen
           isFullscreen={isFullscreen}
+          stereoMode={stereoMode}
+          onChangeStereoMode={handleChangeStereoMode}
           onStart={() => {
             soundRef.current?.unlock();
             resetLessonFlowState(activeMissionId);
@@ -642,6 +703,8 @@ export default function App() {
           muted={muted}
           animPlaying={animPlaying}
           isFullscreen={isFullscreen}
+          stereoMode={stereoMode}
+          onChangeStereoMode={handleChangeStereoMode}
           introActive={introActive}
           introProgress={introProgress}
           revealActive={revealActive}
@@ -699,6 +762,10 @@ export default function App() {
           completedMissions={progress.completedMissions}
           gradebook={progress.gradebook}
           initialTab={pauseTab}
+          stereoMode={stereoMode}
+          stereoDepth={stereoDepth}
+          onChangeStereoMode={handleChangeStereoMode}
+          onChangeStereoDepth={handleChangeStereoDepth}
           onResume={() => setPhase('playing')}
           onRestart={handleRestart}
           onTitle={() => {
@@ -734,6 +801,44 @@ export default function App() {
             />
           )}
         </>
+      )}
+    </>
+  );
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#06101b]" data-stereo-mode={stereoMode}>
+      <div ref={mountRef} className="fixed inset-0 h-full w-full" />
+
+      {stereoMode === 'sbs' ? (
+        /* RealD 3D / 3D TV Half-SBS: duplicate UI cleanly into BOTH halves at 0.5x horizontal scale
+           so when the 3D TV stretches each half to 100% width, every word stays razor-sharp! */
+        <>
+          <div
+            data-testid="sbs-eye-left"
+            className="pointer-events-none fixed inset-y-0 left-0 z-20 w-1/2 overflow-hidden"
+          >
+            <div
+              className="pointer-events-none relative h-full w-[200%] origin-top-left"
+              style={{ transform: 'scaleX(0.5)' }}
+            >
+              {uiContent}
+            </div>
+          </div>
+          <div
+            data-testid="sbs-eye-right"
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-y-0 left-1/2 z-20 w-1/2 overflow-hidden border-l border-cyan-400/25"
+          >
+            <div
+              className="pointer-events-none relative h-full w-[200%] origin-top-left"
+              style={{ transform: 'scaleX(0.5)' }}
+            >
+              {uiContent}
+            </div>
+          </div>
+        </>
+      ) : (
+        uiContent
       )}
     </div>
   );

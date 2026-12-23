@@ -1,10 +1,12 @@
-import type { AnimationSceneKey, ElementSceneState } from './types';
+import type { AnimationSceneKey, ElementSceneState, StereoMode } from './types';
+import { ParticleSwarmEngine, getParticleThemeForScene } from './particleEngine';
 import {
   drawCalmMysteryScene,
   drawCryingOverlay,
   drawGlowOrb,
   drawSparkleOverlay,
   resetFrameOverlayFlags,
+  setFrameStereo,
   wasCryingDrawnThisFrame,
   type SceneRenderCtx,
 } from './scenes/drawHelpers';
@@ -64,7 +66,6 @@ import {
 type SceneRenderer = (ctx: SceneRenderCtx) => void;
 
 const SCENE_MAP: Record<AnimationSceneKey, SceneRenderer> = {
-  // Season 1: 8th Grade (16 unique scenes)
   s8_shape: renderS8Shape,
   s8_motion: renderS8Motion,
   s8_spheres: renderS8Spheres,
@@ -81,7 +82,6 @@ const SCENE_MAP: Record<AnimationSceneKey, SceneRenderer> = {
   s8_tectonics: renderS8Tectonics,
   s8_landforms: renderS8Landforms,
   s8_biosphere: renderS8Biosphere,
-  // Season 2: 9th Grade (14 unique scenes)
   s9_polmap: renderS9Polmap,
   s9_gov: renderS9Gov,
   s9_orgs: renderS9Orgs,
@@ -96,7 +96,6 @@ const SCENE_MAP: Record<AnimationSceneKey, SceneRenderer> = {
   s9_americas: renderS9Americas,
   s9_afr_aus: renderS9AfrAus,
   s9_global: renderS9Global,
-  // Season 3: 10th Grade Bulgaria (15 unique scenes + grand finale)
   s10_borders: renderS10Borders,
   s10_relief: renderS10Relief,
   s10_minerals: renderS10Minerals,
@@ -119,9 +118,11 @@ const MAX_BACKING_W = 3840;
 const MAX_BACKING_H = 2160;
 
 /**
- * Unlocked native high-FPS (60/120/144/180/240 Hz) 4K HiDPI 2D motion graphics engine.
- * Renders directly in normalized CSS coordinates after DPR scaling so every vector
- * stays razor-sharp on classroom Smart Boards and 4K projectors.
+ * Pure HTML5 2D Canvas engine (ZERO WebGL/Three.js!) supporting:
+ * - Unlocked high-FPS 4K rendering
+ * - 186+ spring/spiral morphing cosmic rocks & glowing particles
+ * - Smooth cross-fade/scale morph between orbiting cloud & 2.5D illustrations
+ * - Native Stereoscopic 3D modes for glasses: 2D / RealD Side-by-Side (Half-SBS) / Anaglyph (Red-Cyan)
  */
 export class AnimationEngine {
   private container: HTMLElement;
@@ -129,6 +130,15 @@ export class AnimationEngine {
   private ctx: CanvasRenderingContext2D;
   private rafId: number | null = null;
   private disposed = false;
+
+  // Offscreen canvases for ultra-fast GPU-composited Anaglyph Red/Cyan 3D
+  private leftCanvas: HTMLCanvasElement;
+  private leftCtx: CanvasRenderingContext2D;
+  private rightCanvas: HTMLCanvasElement;
+  private rightCtx: CanvasRenderingContext2D;
+  // Offscreen canvas for smooth morphing cross-fade of focal 2.5D illustration
+  private sceneCanvas: HTMLCanvasElement;
+  private sceneCtx: CanvasRenderingContext2D;
 
   private cssW = 1280;
   private cssH = 720;
@@ -141,6 +151,8 @@ export class AnimationEngine {
   private isTitle = true;
   private sceneKey: AnimationSceneKey = 's8_shape';
   private tLerp = 0;
+  private morphSystem = new ParticleSwarmEngine(220, getParticleThemeForScene('s8_shape'));
+  private lastStageKey = '';
 
   private state: ElementSceneState;
   private resizeObserver: ResizeObserver | null = null;
@@ -160,10 +172,15 @@ export class AnimationEngine {
     container.appendChild(this.canvas);
 
     const ctx = this.canvas.getContext('2d', { alpha: false });
-    if (!ctx) {
-      throw new Error('2D Canvas context unavailable');
-    }
+    if (!ctx) throw new Error('2D Canvas context unavailable');
     this.ctx = ctx;
+
+    this.leftCanvas = document.createElement('canvas');
+    this.leftCtx = this.leftCanvas.getContext('2d')!;
+    this.rightCanvas = document.createElement('canvas');
+    this.rightCtx = this.rightCanvas.getContext('2d')!;
+    this.sceneCanvas = document.createElement('canvas');
+    this.sceneCtx = this.sceneCanvas.getContext('2d')!;
 
     this.handleResize();
     window.addEventListener('resize', this.handleResize);
@@ -181,7 +198,7 @@ export class AnimationEngine {
     const rect = this.container.getBoundingClientRect();
     const w = Math.max(320, Math.round(rect.width || window.innerWidth));
     const h = Math.max(240, Math.round(rect.height || window.innerHeight));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
 
     let bufW = Math.round(w * dpr);
     let bufH = Math.round(h * dpr);
@@ -202,11 +219,20 @@ export class AnimationEngine {
     this.canvas.height = bufH;
     this.scaleX = bufW / w;
     this.scaleY = bufH / h;
+
+    // Match offscreen buffers for crisp zero-blur compositing
+    this.leftCanvas.width = bufW;
+    this.leftCanvas.height = bufH;
+    this.rightCanvas.width = bufW;
+    this.rightCanvas.height = bufH;
+    this.sceneCanvas.width = bufW;
+    this.sceneCanvas.height = bufH;
   };
 
   setScene(key: AnimationSceneKey): void {
     if (this.sceneKey !== key) {
       this.sceneKey = key;
+      this.morphSystem.setTheme(getParticleThemeForScene(key));
     }
   }
 
@@ -220,6 +246,136 @@ export class AnimationEngine {
 
   setIsTitle(isTitle: boolean): void {
     this.isTitle = isTitle;
+  }
+
+  /** Renders one full eye perspective (-1 left, +1 right, 0 mono 2D). */
+  private renderEye(
+    targetCtx: CanvasRenderingContext2D,
+    viewW: number,
+    viewH: number,
+    sx: number,
+    sy: number,
+    eyeShift: number,
+    depthPx: number,
+    isWrongReveal: boolean,
+    shakeX: number,
+    shakeY: number
+  ): void {
+    setFrameStereo(eyeShift, depthPx);
+
+    const accent = this.sceneKey.startsWith('s9_')
+      ? '#f59e0b'
+      : this.sceneKey.startsWith('s10_')
+      ? '#10b981'
+      : '#38bdf8';
+
+    targetCtx.save();
+    targetCtx.setTransform(sx, 0, 0, sy, 0, 0);
+    targetCtx.imageSmoothingEnabled = true;
+    targetCtx.imageSmoothingQuality = 'high';
+
+    if (shakeX !== 0 || shakeY !== 0) {
+      targetCtx.translate(shakeX, shakeY);
+    }
+
+    // 1. Calm atmospheric deep-space base (with Z-depth parallax stars & nebula!)
+    drawCalmMysteryScene(targetCtx, viewW, viewH, this.elapsed, accent);
+
+    // 2. Back orbiting/spiraling cosmic rock layer (behind screen plane, z < 0)
+    const morph = this.morphSystem.morphAlpha;
+    this.morphSystem.drawLayer(
+      targetCtx,
+      viewW,
+      viewH,
+      this.elapsed,
+      'back',
+      eyeShift,
+      depthPx,
+      accent,
+      this.state.revealKind
+    );
+
+    // 3. Smoothly cross-faded & spring-scaled 2.5D focal illustration (z = 0 plane!)
+    if (morph > 0.015) {
+      const eased = 1 - Math.pow(1 - morph, 3);
+      const scale = 0.72 + eased * 0.28;
+      resetFrameOverlayFlags(this.state.introActive || !this.state.revealActive);
+
+      const sctx = this.sceneCtx;
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.clearRect(0, 0, this.sceneCanvas.width, this.sceneCanvas.height);
+      sctx.save();
+      sctx.setTransform(this.scaleX, 0, 0, this.scaleY, 0, 0);
+      sctx.translate(this.cssW * 0.5, this.cssH * 0.46);
+      sctx.scale(scale, scale);
+      sctx.translate(-this.cssW * 0.5, -this.cssH * 0.46);
+
+      const renderer = SCENE_MAP[this.sceneKey] ?? renderS8Shape;
+      renderer({
+        ctx: sctx,
+        w: this.cssW,
+        h: this.cssH,
+        time: this.elapsed,
+        t: this.tLerp,
+        state: this.state,
+        isTitle: this.isTitle,
+      });
+
+      if (isWrongReveal && !this.isTitle && !wasCryingDrawnThisFrame()) {
+        drawCryingOverlay(sctx, this.cssW, this.cssH, this.elapsed, '');
+      }
+      if (this.state.revealActive && this.state.revealKind === 'correct' && !this.isTitle) {
+        drawSparkleOverlay(sctx, this.cssW, this.cssH, this.elapsed);
+      }
+      sctx.restore();
+
+      targetCtx.save();
+      targetCtx.globalAlpha = Math.min(1, Math.pow(morph, 1.35) * 1.12);
+      // Draw focal scene fitted cleanly inside viewW x viewH
+      targetCtx.drawImage(this.sceneCanvas, 0, 0, viewW, viewH);
+      targetCtx.restore();
+
+      // Expanding accretion shockwave ring during active rock-to-planet morph!
+      if (morph > 0.08 && morph < 0.92) {
+        const ringAlpha = Math.sin(morph * Math.PI) * 0.5;
+        const ringR = Math.min(viewW, viewH) * (0.14 + morph * 0.24);
+        targetCtx.save();
+        targetCtx.strokeStyle =
+          this.state.revealKind === 'wrong'
+            ? `rgba(251, 113, 133, ${ringAlpha.toFixed(3)})`
+            : `rgba(56, 189, 248, ${ringAlpha.toFixed(3)})`;
+        targetCtx.lineWidth = 2.6;
+        targetCtx.beginPath();
+        targetCtx.arc(viewW * 0.5, viewH * 0.45, ringR, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+    }
+
+    // 4. Foreground orbiting/spiraling rocks & crystals (POP RIGHT OUT in front of 3D screen!)
+    this.morphSystem.drawLayer(
+      targetCtx,
+      viewW,
+      viewH,
+      this.elapsed,
+      'front',
+      eyeShift,
+      depthPx,
+      accent,
+      this.state.revealKind
+    );
+
+    // 5. Subtle cinematic story letterbox bars during Step 0 auto-playing intro
+    if (this.state.introActive && !this.isTitle) {
+      const barH = Math.round(viewH * 0.05);
+      targetCtx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+      targetCtx.fillRect(0, 0, viewW, barH);
+      targetCtx.fillRect(0, viewH - barH, viewW, barH);
+      const sweepX = viewW * this.state.introProgress;
+      drawGlowOrb(targetCtx, sweepX, viewH * 0.5, 190, 'rgba(56,189,248,0.16)', 'rgba(251,191,36,0)');
+    }
+
+    targetCtx.restore();
   }
 
   private loop = (nowMs: number): void => {
@@ -237,68 +393,100 @@ export class AnimationEngine {
     const damp = 1 - Math.exp(-dt * 5.2);
     this.tLerp += (this.state.stageParam - this.tLerp) * damp;
 
-    const ctx = this.ctx;
-    ctx.setTransform(this.scaleX, 0, 0, this.scaleY, 0, 0);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    // Smooth morph target: 1 when assembling illustration (Title / Intro / Reveal), 0 when calm reading!
+    const showFullScene = this.isTitle || this.state.introActive || this.state.revealActive;
+    const stageKey = `${this.sceneKey}_${this.state.activeEffectId || this.state.stageIndex}_${this.state.revealKind}`;
+    if (stageKey !== this.lastStageKey && this.state.revealActive) {
+      this.lastStageKey = stageKey;
+      this.morphSystem.triggerPulse(1.0);
+    }
+    this.morphSystem.update(dt, showFullScene ? 1 : 0, this.state.revealActive ? 1.35 : 0.8);
 
-    // Subtle comic shake for 420ms on wrong reveal
     const isWrongReveal = this.state.revealActive && this.state.revealKind === 'wrong';
     const sinceMistakeMs = isWrongReveal ? Math.max(0, Date.now() - this.state.mistakeTimer) : 9999;
-    const shakeAmp = sinceMistakeMs < 420 ? (1 - sinceMistakeMs / 420) * 8 : 0;
+    const shakeAmp = sinceMistakeMs < 420 ? (1 - sinceMistakeMs / 420) * 7.5 : 0;
     const shakeX = shakeAmp > 0 ? Math.sin(this.elapsed * 58) * shakeAmp : 0;
     const shakeY = shakeAmp > 0 ? Math.cos(this.elapsed * 49) * shakeAmp * 0.55 : 0;
 
-    ctx.save();
-    if (shakeAmp > 0) {
-      ctx.translate(shakeX, shakeY);
-    }
+    const stereoMode: StereoMode = this.state.stereoMode ?? '2d';
+    const sliderVal = Math.max(0, Math.min(100, this.state.stereoDepth ?? 55));
+    const depthPx = (sliderVal / 100) * 28; // up to 28px parallax separation at 100%
 
-    const showFullScene = this.isTitle || this.state.introActive || this.state.revealActive;
-    resetFrameOverlayFlags(this.state.introActive || !this.state.revealActive);
+    const ctx = this.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-    if (!showFullScene) {
-      // Calm, atmospheric Subnautica/Stellaris backdrop while student reads (zero answer spoilers!)
-      const accent = this.sceneKey.startsWith('s9_')
-        ? '#f59e0b'
-        : this.sceneKey.startsWith('s10_')
-        ? '#10b981'
-        : '#38bdf8';
-      drawCalmMysteryScene(ctx, this.cssW, this.cssH, this.elapsed, accent);
+    if (stereoMode === '2d') {
+      this.renderEye(ctx, this.cssW, this.cssH, this.scaleX, this.scaleY, 0, 0, isWrongReveal, shakeX, shakeY);
+    } else if (stereoMode === 'sbs') {
+      // RealD 3D / 3D TV Side-by-Side Half-SBS:
+      // Left eye in [0 .. width/2], Right eye in [width/2 .. width]!
+      const halfBufW = Math.floor(this.canvas.width / 2);
+      const halfCssW = this.cssW * 0.5;
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+      // Left Eye
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, halfBufW, this.canvas.height);
+      ctx.clip();
+      this.renderEye(ctx, this.cssW, this.cssH, this.scaleX * 0.5, this.scaleY, -1, depthPx, isWrongReveal, shakeX, shakeY);
+      ctx.restore();
+
+      // Right Eye (shifted to right half of physical canvas)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(halfBufW, 0, this.canvas.width - halfBufW, this.canvas.height);
+      ctx.clip();
+      this.renderEye(
+        this.rightCtx,
+        this.cssW,
+        this.cssH,
+        this.scaleX,
+        this.scaleY,
+        +1,
+        depthPx,
+        isWrongReveal,
+        shakeX,
+        shakeY
+      );
+      ctx.drawImage(this.rightCanvas, halfBufW, 0, halfBufW, this.canvas.height);
+      ctx.restore();
+
+      // Crisp 1px divider line for Half-SBS alignment
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.fillRect(halfBufW - 1, 0, 2, this.canvas.height);
+      void halfCssW;
     } else {
-      const renderer = SCENE_MAP[this.sceneKey] ?? renderS8Shape;
-      renderer({
-        ctx,
-        w: this.cssW,
-        h: this.cssH,
-        time: this.elapsed,
-        t: this.tLerp,
-        state: this.state,
-        isTitle: this.isTitle,
-      });
+      // Anaglyph 3D (Red / Cyan): GPU-fast additive channel compositing!
+      this.renderEye(this.leftCtx, this.cssW, this.cssH, this.scaleX, this.scaleY, -1, depthPx, isWrongReveal, shakeX, shakeY);
+      this.renderEye(this.rightCtx, this.cssW, this.cssH, this.scaleX, this.scaleY, +1, depthPx, isWrongReveal, shakeX, shakeY);
 
-      // Guarantee sleek Sci-Fi anomaly brackets on ANY wrong reveal (zero emojis/avatars!)
-      if (isWrongReveal && !this.isTitle && !wasCryingDrawnThisFrame()) {
-        drawCryingOverlay(ctx, this.cssW, this.cssH, this.elapsed, '');
-      }
+      // Filter Left eye to Red only
+      this.leftCtx.save();
+      this.leftCtx.setTransform(1, 0, 0, 1, 0, 0);
+      this.leftCtx.globalCompositeOperation = 'multiply';
+      this.leftCtx.fillStyle = '#ff0000';
+      this.leftCtx.fillRect(0, 0, this.leftCanvas.width, this.leftCanvas.height);
+      this.leftCtx.restore();
 
-      // Celebratory cyan/gold particles on correct reveal
-      if (this.state.revealActive && this.state.revealKind === 'correct' && !this.isTitle) {
-        drawSparkleOverlay(ctx, this.cssW, this.cssH, this.elapsed);
-      }
+      // Filter Right eye to Cyan (Green + Blue) only
+      this.rightCtx.save();
+      this.rightCtx.setTransform(1, 0, 0, 1, 0, 0);
+      this.rightCtx.globalCompositeOperation = 'multiply';
+      this.rightCtx.fillStyle = '#00ffff';
+      this.rightCtx.fillRect(0, 0, this.rightCanvas.width, this.rightCanvas.height);
+      this.rightCtx.restore();
 
-      // Subtle Step 0 cinematic story bars during the 10-second auto-playing intro
-      if (this.state.introActive && !this.isTitle) {
-        const barH = Math.round(this.cssH * 0.05);
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
-        ctx.fillRect(0, 0, this.cssW, barH);
-        ctx.fillRect(0, this.cssH - barH, this.cssW, barH);
-        const sweepX = this.cssW * this.state.introProgress;
-        drawGlowOrb(ctx, sweepX, this.cssH * 0.5, 190, 'rgba(56,189,248,0.16)', 'rgba(251,191,36,0)');
-      }
+      // Composite Red + Cyan cleanly with additive 'lighter' blend!
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.drawImage(this.leftCanvas, 0, 0);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(this.rightCanvas, 0, 0);
+      ctx.restore();
     }
-
-    ctx.restore();
   };
 
   dispose(): void {

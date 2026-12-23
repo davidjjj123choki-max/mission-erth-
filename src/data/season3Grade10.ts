@@ -1,4 +1,5 @@
 import type { EpisodeData, MissionData } from '../game/types';
+import { GRADE10_CUSTOM_TASKS } from './grade10CustomTasks';
 
 export const SEASON_3_EPISODE: EpisodeData = {
   id: 's3',
@@ -24,9 +25,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 1',
     briefing: 'Постави България и петте й съседки правилно — не я обръщай наопаки!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_1,
     animationStages: [
-      { id: 'err', label: 'България наопаки 😭', shortNote: 'Ха-ха! Съседите се объркаха напълно, а Черно море отиде на запад! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Точни граници (110 994 км²) ✨', shortNote: 'Север: Румъния · Изток: Черно море · Юг: Турция и Гърция · Запад: Сърбия и РСМ! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'България наопаки', shortNote: 'Съседите се объркаха напълно, а Черно море отиде на запад.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Точни граници (110 994 км²)', shortNote: 'Север: Румъния · Изток: Черно море · Юг: Турция и Гърция · Запад: Сърбия и РСМ.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Съседи на България', instruction: 'Избери посоката спрямо България.',
@@ -52,9 +54,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 2',
     briefing: 'Извай Дунавската равнина, Стара планина, Тракия и Рила — не слагай връх Мусала върху житото!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_2,
     animationStages: [
-      { id: 'err', label: 'Мусала в Дунавската равнина 😭', shortNote: 'Ох! Гигантският връх смачка житните ниви в Северна България! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Точен профил (Мусала 2925 м) ✨', shortNote: 'От север на юг: Дунавска равнина → Стара планина → Тракия → Рила/Родопи! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Мусала в Дунавската равнина', shortNote: 'Гигантският връх смачка житните ниви в Северна България.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Точен профил (Мусала 2925 м)', shortNote: 'От север на юг: Дунавска равнина -> Стара планина -> Тракия -> Рила/Родопи.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'order', title: 'От север на юг в България', instruction: 'Подреди релефните области.',
@@ -81,9 +84,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 3',
     briefing: 'Открий лигнитните въглища в Марица-изток и медните руди край Панагюрище!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_3,
     animationStages: [
-      { id: 'err', label: 'Копаеш в празна скала 😭', shortNote: 'ТРАК-ТРАК! Кирката удари само празен камък — провери находището! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Точни находища ✨', shortNote: 'Марица-изток (въглища), Панагюрище/Елаците (мед), Тюленово (нефт)! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Копаеш в празна скала', shortNote: 'Сондата удари само празен камък — провери находището.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Точни находища', shortNote: 'Марица-изток (въглища), Панагюрище/Елаците (мед), Тюленово (нефт).', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Находище и ресурс', instruction: 'Свържи мястото с полезното изкопаемо.',
@@ -108,9 +112,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 4',
     briefing: 'Насочи умереноконтиненталните и средиземноморските въздушни маси — не пускай тропически ураган в София!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_4,
     animationStages: [
-      { id: 'err', label: 'Ураган в София 😭', shortNote: 'Олеле! Тропически ураган отвя чадърите пред НДК! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Българският климат ✨', shortNote: 'Стара планина пази Южна България и носи 4 красиви сезона! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Ураган в София', shortNote: 'Тропически ураган нахлу в котловината и обърка сезоните.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Българският климат', shortNote: 'Стара планина пази Южна България и носи 4 сезона.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Климатична област', instruction: 'Свържи града с областта.',
@@ -135,9 +140,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 5',
     briefing: 'Проследи Дунав, Искър, Марица и Струма — внимавай Дунав да не потече нагоре към София!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_5,
     animationStages: [
-      { id: 'err', label: 'Дунав тече нагоре 😭', shortNote: 'ПОМОЩ! Река Дунав обърна посоката си и наводни София! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Точно оттичане ✨', shortNote: 'Искър и Янтра към Черно море, Марица и Струма към Егейско море! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Дунав тече нагоре', shortNote: 'Река Дунав обърна посоката си и наводни вътрешността.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Точно оттичане', shortNote: 'Искър и Янтра към Черно море, Марица и Струма към Егейско море.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Отточна област', instruction: 'Към кое море тече реката?',
@@ -163,9 +169,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 6',
     briefing: 'Свържи черноземите и височинните пояси на Рила — не сади кактуси на снежния връх!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_6,
     animationStages: [
-      { id: 'err', label: 'Кактуси на Рила 😭', shortNote: 'Ой! Кактусът трепери в снега на връх Мусала! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Височинни пояси ✨', shortNote: 'Дъб → Бук → Иглолистни → Алпийски ливади! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Кактуси на Рила', shortNote: 'Пустинни растения се озоваха в снега на връх Мусала.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Височинни пояси', shortNote: 'Дъб -> Бук -> Иглолистни -> Алпийски ливади.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'order', title: 'Височинни растителни пояси в планината', instruction: 'Подреди от ниското към върха.',
@@ -192,9 +199,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 7',
     briefing: 'Пази трите национални парка (Рила, Пирин, Централен Балкан) — сечта в Пирин ядосва мечките!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_7,
     animationStages: [
-      { id: 'err', label: 'Сеч в Пирин 😭', shortNote: 'ОПАСНОСТ! Ядосани кафяви мечки гонят дървосекачите! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Защитени паркове ✨', shortNote: 'Рила, Пирин и Централен Балкан са гордостта на България! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Сеч в Пирин', shortNote: 'Незаконната сеч застрашава екосистемите и дивите животни.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Защитени паркове', shortNote: 'Рила, Пирин и Централен Балкан са гордостта на България.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Национален парк или резерват?', instruction: 'Разпредели защитените територии.',
@@ -219,9 +227,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 8',
     briefing: 'Анализирай демографската карта на България и разпределението между областите!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_8,
     animationStages: [
-      { id: 'err', label: 'Всички в 1 квартал 😭', shortNote: 'София се претъпка, а останалите градове останаха пусти! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Регионален баланс ✨', shortNote: 'Живи региони от София и Пловдив до Варна, Бургас и Русе! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Всички в 1 квартал', shortNote: 'Столицата се пренасели, а останалите региони опустяха.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Регионален баланс', shortNote: 'Живи региони от София и Пловдив до Варна, Бургас и Русе.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Брой на населението', instruction: 'Определи големината на града.',
@@ -246,9 +255,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 9',
     briefing: 'Свържи големите агломерации София, Пловдив, Варна и Бургас!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_9,
     animationStages: [
-      { id: 'err', label: 'Прекъснати връзки 😭', shortNote: 'Градовете останаха без магистрали и влакове помежду си! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Свързана селищна мрежа ✨', shortNote: 'София, Пловдив, Варна, Бургас, Русе и Стара Загора в единна мрежа! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Прекъснати връзки', shortNote: 'Градовете останаха без магистрали и влакове помежду си.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Свързана селищна мрежа', shortNote: 'София, Пловдив, Варна, Бургас, Русе и Стара Загора в единна мрежа.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Морски или вътрешен?', instruction: 'Разпредели градовете.',
@@ -273,9 +283,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 10',
     briefing: 'Организирай властите (законодателна, изпълнителна, съдебна) и секторите на икономиката!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_10,
     animationStages: [
-      { id: 'err', label: 'Объркани институции 😭', shortNote: 'Хм, Парламентът и Министър-председателят си размениха сградите! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Балансирани власти ✨', shortNote: 'Ясно разделение на властите и растящ ИТ и индустриален сектор! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Объркани институции', shortNote: 'Парламентът и Министерският съвет си размениха функциите.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Балансирани власти', shortNote: 'Ясно разделение на властите и растящ ИТ и индустриален сектор.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Власти в България', instruction: 'Свържи институцията с властта.',
@@ -300,9 +311,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 11',
     briefing: 'Пшеница в Добруджа, рози в Казанлък, грозде в Тракия — не сади розите на ледения Мусала!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_11,
     animationStages: [
-      { id: 'err', label: 'Рози на връх Мусала 😭', shortNote: 'Брр! Казанлъшките рози замръзнаха в леда на връх Мусала! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Точните райони ✨', shortNote: 'Добруджа — житница, Казанлък — рози, Тракия — грозде и зеленчуци! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Рози на връх Мусала', shortNote: 'Казанлъшките рози замръзнаха в леда на връх Мусала.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Точните райони', shortNote: 'Добруджа — житница, Казанлък — рози, Тракия — грозде и зеленчуци.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Земеделски район', instruction: 'Свържи културата с района.',
@@ -327,9 +339,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 12',
     briefing: 'Балансирай АЕЦ Козлодуй, ТЕЦ Марица-изток, ВЕЦ Арда и соларните паркове — иначе страната остава на тъмно!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_12,
     animationStages: [
-      { id: 'err', label: 'Пълен мрак в БГ 😭', shortNote: 'БАМ! Всички централи спряха и цяла България угасна! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Енергиен микс ✨', shortNote: 'Козлодуй + ВЕЦ Арда + вятър и слънце светят сигурно! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Пълен мрак в БГ', shortNote: 'Всички централи спряха и електропреносната мрежа угасна.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Енергиен микс', shortNote: 'Козлодуй + ВЕЦ Арда + вятър и слънце светят сигурно.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Български електроцентрали', instruction: 'Свържи централата с типа й.',
@@ -355,9 +368,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 13',
     briefing: 'Свържи магистралите „Тракия“ и „Хемус“, морските и зимните курорти на България!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_13,
     animationStages: [
-      { id: 'err', label: 'Ски писта на плажа 😭', shortNote: 'Ой! Скиорите се пуснаха право в пясъка на Слънчев бряг! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Пълна мрежа и туризъм ✨', shortNote: 'Магистрали, пристанища, Банско и Несебър (ЮНЕСКО) работят отлично! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Ски писта на плажа', shortNote: 'Планинските и морските курорти си размениха местата.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Пълна мрежа и туризъм', shortNote: 'Магистрали, пристанища, Банско и Несебър (ЮНЕСКО) работят отлично.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Български курорти', instruction: 'Свържи курорта.',
@@ -382,9 +396,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 14',
     briefing: 'Свържи центровете София, Пловдив и Бургас с икономиката и природните им символи!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_14,
     animationStages: [
-      { id: 'err', label: 'Объркан южен регион 😭', shortNote: 'Хм, Бургаското пристанище се озова насред Рила! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Южна България ✨', shortNote: 'ЮЗ (София), ЮЦ (Пловдив) и ЮИ (Бургас) — силен икономически пояс! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Объркан южен регион', shortNote: 'Бургаското пристанище се озова насред Рила.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Южна България', shortNote: 'ЮЗ (София), ЮЦ (Пловдив) и ЮИ (Бургас) — силен икономически пояс.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Южни региони', instruction: 'Свържи града с региона.',
@@ -409,9 +424,10 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: '10. клас · Урок 15',
     briefing: 'Картографирай Северна България — не изпращай океанските кораби от Варна във Видин!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.s10_15,
     animationStages: [
-      { id: 'err', label: 'Кораб от Варна във Видин 😭', shortNote: 'Ох! Огромният контейнеровоз от Варна заседна под Дунав мост 2 във Видин! 😭', value: 0.0, isMistake: true },
-      { id: 'ok', label: 'Северна България ✨', shortNote: 'СИ (Варна), СЦ (Русе / В. Търново) и СЗ (Видин / Враца / Козлодуй)! ✨', value: 1.0, isCorrect: true },
+      { id: 'err', label: 'Кораб от Варна във Видин', shortNote: 'Океанският контейнеровоз заседна под Дунав мост 2 във Видин.', value: 0.0, isMistake: true },
+      { id: 'ok', label: 'Северна България', shortNote: 'СИ (Варна), СЦ (Русе / В. Търново) и СЗ (Видин / Враца / Козлодуй).', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'match', title: 'Северни региони', instruction: 'Свържи града с региона.',
@@ -436,11 +452,12 @@ export const SEASON_3_MISSIONS: MissionData[] = [
     subtitle: 'Големият финал · Диплома 2.00–6.00',
     briefing: 'Епично 3-етапно предизвикателство за Смарт дъска! Обедини Земята (8. кл.), Света (9. кл.) и България (10. кл.), за да запалиш 4K заря и да получиш официалната диплома!',
     maxPoints: 100,
+    customTasks: GRADE10_CUSTOM_TASKS.grand_finale,
     effectOnComplete: 'finale',
     animationStages: [
-      { id: 'f1', label: '1. Спаси Земята (8. кл.)', shortNote: 'Земна ос 23,5°, геоид и чист озонов щит!', value: 0.25 },
-      { id: 'f2', label: '2. Обедини света (9. кл.)', shortNote: 'ООН, ЕС, чиста енергия и устойчив свят!', value: 0.65 },
-      { id: 'f3', label: '3. Пази България (10. кл.) ✨', shortNote: '4K ЗАРЯ! Ти си официален Пазител на България и Земята! ✨', value: 1.0, isCorrect: true },
+      { id: 'f1', label: '1. Спаси Земята (8. кл.)', shortNote: 'Земна ос 23,5°, геоид и чист озонов щит.', value: 0.25 },
+      { id: 'f2', label: '2. Обедини света (9. кл.)', shortNote: 'ООН, ЕС, чиста енергия и устойчив свят.', value: 0.65 },
+      { id: 'f3', label: '3. Пази България (10. кл.)', shortNote: 'Ти си официален Пазител на България и Земята.', value: 1.0, isCorrect: true },
     ],
     miniGame: {
       kind: 'escape', title: '3-етапен финален код (8–10 клас)', instruction: 'Отключи трите щита — Земя, Свят, България!',

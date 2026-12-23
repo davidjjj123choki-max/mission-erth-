@@ -199,7 +199,7 @@ test('all 46 lessons produce a 10-second intro and EXACTLY 10 unique, crisp, zer
       if (t.correctIndex !== 0) nonZeroCorrectCount++;
 
       // Wrong hint MUST NOT leak the correct answer text!
-      const correctOpt = t.options[t.correctIndex].trim().toLowerCase();
+      const correctOpt = t.options[t.correctIndex].text.trim().toLowerCase();
       if (correctOpt.length >= 4) {
         assert.equal(
           t.wrongFeedback.toLowerCase().includes(correctOpt),
@@ -213,10 +213,18 @@ test('all 46 lessons produce a 10-second intro and EXACTLY 10 unique, crisp, zer
       assert.ok(t.disasterStageIndex >= 0 && t.disasterStageIndex < m.animationStages.length);
 
       for (const opt of t.options) {
+        assert.ok(opt.text.length > 0, `Empty option text in ${m.id} task ${i}`);
+        assert.ok(opt.effectId.length > 0, `Empty effectId in ${m.id} task ${i}`);
+        assert.ok(opt.reactionText.length > 0, `Empty reactionText in ${m.id} task ${i}`);
         assert.equal(
-          emojiRegex.test(opt),
+          emojiRegex.test(opt.text),
           false,
-          `Spoiler emoji found in unclicked option of ${m.id} task ${i}: "${opt}"`
+          `Spoiler emoji found in unclicked option of ${m.id} task ${i}: "${opt.text}"`
+        );
+        assert.equal(
+          emojiRegex.test(opt.reactionText),
+          false,
+          `Emoji found in reactionText of ${m.id} task ${i}: "${opt.reactionText}"`
         );
       }
     }
@@ -225,4 +233,101 @@ test('all 46 lessons produce a 10-second intro and EXACTLY 10 unique, crisp, zer
   }
 
   assert.ok(nonZeroCorrectCount > 150, `Expected shuffled answers across 460 tasks, got only ${nonZeroCorrectCount} non-zero`);
+});
+
+test('all 16 Grade 8 lessons use bespoke 1-to-1 effectIds and ParticleSwarmEngine smoothly morphs over 1.5s', async () => {
+  const { buildTenStepLessonFlow, getEffectPayload } = await import('./lessonFlow');
+  const { ParticleSwarmEngine, getParticleThemeForScene } = await import('./particleEngine');
+
+  const expectedIds = [
+    's8_1', 's8_2', 's8_3', 's8_4', 's8_5', 's8_6', 's8_7', 's8_8',
+    's8_9', 's8_10', 's8_11', 's8_12', 's8_13', 's8_14', 's8_15', 's8_16',
+  ];
+  for (const id of expectedIds) {
+    const m = ALL_MISSIONS.find((x) => x.id === id);
+    assert.ok(m, `Missing mission ${id}`);
+    const flow = buildTenStepLessonFlow(m);
+    assert.equal(flow.tasks.length, 10);
+    for (const task of flow.tasks) {
+      assert.equal(task.options.length, 4, `${id} task ${task.id} must have 4 options`);
+      for (let oi = 0; oi < task.options.length; oi++) {
+        const payload = getEffectPayload(task, oi);
+        assert.ok(
+          payload.effectId.startsWith('s8_'),
+          `Expected custom s8_ effectId in ${id}, got ${payload.effectId}`
+        );
+      }
+    }
+  }
+
+  // ParticleSwarmEngine invariant checks
+  assert.equal(getParticleThemeForScene('s8_shape'), 'rock');
+  assert.equal(getParticleThemeForScene('s8_heat'), 'gas');
+  assert.equal(getParticleThemeForScene('s8_water_cycle'), 'gas');
+  assert.equal(getParticleThemeForScene('s8_winds'), 'water');
+  assert.equal(getParticleThemeForScene('s8_climate'), 'crystal');
+
+  const swarm = new ParticleSwarmEngine(220, 'rock');
+  assert.equal(swarm.particles.length, 220);
+  swarm.setTheme('water');
+  assert.equal(swarm.particles.length, 220);
+  assert.equal(swarm.theme, 'water');
+
+  // 90 frames @ 60fps = 1.5s -> morphAlpha converges smoothly > 0.94
+  swarm.triggerPulse(1);
+  for (let f = 0; f < 90; f++) swarm.update(1 / 60, 1);
+  assert.ok(swarm.morphAlpha > 0.94, `Expected morphAlpha > 0.94 after 1.5s, got ${swarm.morphAlpha}`);
+
+  // Dissolve back out over 1.5s
+  for (let f = 0; f < 90; f++) swarm.update(1 / 60, 0);
+  assert.ok(swarm.morphAlpha < 0.06, `Expected morphAlpha < 0.06 after 1.5s dissolve, got ${swarm.morphAlpha}`);
+});
+
+test('all 14 Grade 9 lessons (s9_1..s9_14) use bespoke 1-to-1 effectIds', async () => {
+  const { buildTenStepLessonFlow, getEffectPayload } = await import('./lessonFlow');
+  const g9Ids = [
+    's9_1', 's9_2', 's9_3', 's9_4', 's9_5', 's9_6', 's9_7',
+    's9_8', 's9_9', 's9_10', 's9_11', 's9_12', 's9_13', 's9_14',
+  ];
+  for (const id of g9Ids) {
+    const m = ALL_MISSIONS.find((x) => x.id === id);
+    assert.ok(m, `Missing mission ${id}`);
+    const flow = buildTenStepLessonFlow(m);
+    assert.equal(flow.tasks.length, 10);
+    for (const task of flow.tasks) {
+      assert.equal(task.options.length, 4, `${id} task ${task.id} must have 4 options`);
+      for (let oi = 0; oi < task.options.length; oi++) {
+        const payload = getEffectPayload(task, oi);
+        assert.ok(
+          payload.effectId.startsWith('s9_'),
+          `Expected custom s9_ effectId in ${id}, got ${payload.effectId}`
+        );
+      }
+    }
+  }
+});
+
+test('all 15 Grade 10 lessons (s10_1..s10_15) and grand_finale use bespoke 1-to-1 effectIds', async () => {
+  const { buildTenStepLessonFlow, getEffectPayload } = await import('./lessonFlow');
+  const g10Ids = [
+    's10_1', 's10_2', 's10_3', 's10_4', 's10_5', 's10_6', 's10_7', 's10_8',
+    's10_9', 's10_10', 's10_11', 's10_12', 's10_13', 's10_14', 's10_15', 'grand_finale',
+  ];
+  for (const id of g10Ids) {
+    const m = ALL_MISSIONS.find((x) => x.id === id);
+    assert.ok(m, `Missing mission ${id}`);
+    const flow = buildTenStepLessonFlow(m);
+    assert.equal(flow.tasks.length, 10);
+    const prefix = id === 'grand_finale' ? 'gf_' : 's10_';
+    for (const task of flow.tasks) {
+      assert.equal(task.options.length, 4, `${id} task ${task.id} must have 4 options`);
+      for (let oi = 0; oi < task.options.length; oi++) {
+        const payload = getEffectPayload(task, oi);
+        assert.ok(
+          payload.effectId.startsWith(prefix),
+          `Expected custom ${prefix} effectId in ${id}, got ${payload.effectId}`
+        );
+      }
+    }
+  }
 });

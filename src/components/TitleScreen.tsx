@@ -1,9 +1,12 @@
 import { Maximize2, Minimize2, Menu, Compass } from 'lucide-react';
+import { StereoToggle } from './StereoToggle';
 import { GRADE_LEVELS, getSeasonTitle } from '../game/rules';
-import type { GradeLevel } from '../game/types';
+import type { GradeLevel, StereoMode } from '../game/types';
 
 interface TitleScreenProps {
   isFullscreen: boolean;
+  stereoMode: StereoMode;
+  onChangeStereoMode: (mode: StereoMode) => void;
   onStart: () => void;
   onOpenMenu: () => void;
   onJumpGrade: (grade: GradeLevel) => void;
@@ -13,6 +16,8 @@ interface TitleScreenProps {
 
 export function TitleScreen({
   isFullscreen,
+  stereoMode,
+  onChangeStereoMode,
   onStart,
   onOpenMenu,
   onJumpGrade,
@@ -31,6 +36,7 @@ export function TitleScreen({
 
       {/* Top Smart Board bar */}
       <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2.5">
+        <StereoToggle mode={stereoMode} onChange={onChangeStereoMode} />
         <button
           type="button"
           data-testid="title-fullscreen-btn"

@@ -10,6 +10,19 @@ export interface SceneRenderCtx {
   isTitle: boolean;
 }
 
+let frameEyeShift = 0; // -1 left eye, +1 right eye, 0 mono 2D
+let frameDepthPx = 14; // pixels per unit z-depth
+
+export function setFrameStereo(eyeShift: number, depthPx: number): void {
+  frameEyeShift = eyeShift;
+  frameDepthPx = depthPx;
+}
+
+/** Returns horizontal parallax offset in CSS pixels for a given z-depth (-1 far .. +1 near). */
+export function stereoShift(z: number): number {
+  return -frameEyeShift * z * frameDepthPx;
+}
+
 export function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -83,11 +96,15 @@ export function drawStarfield(
   if (alpha <= 0.01) return;
   ctx.save();
   for (let i = 0; i < count; i++) {
-    const sx = seeded(i * 3.17) * w;
+    const zDepth = -1.0 + seeded(i * 13.7) * 0.65; // stars always sink DEEP behind the screen (-1.0..-0.35)
+    const sx = (seeded(i * 3.17) * (w + 60) - 30) + stereoShift(zDepth);
     const sy = seeded(i * 7.41 + 1.2) * h * maxYRatio;
-    const r = 0.7 + seeded(i * 11.3) * 1.9;
-    const twinkle = 0.55 + 0.45 * Math.sin(time * (1.2 + seeded(i * 5.2) * 2.4) + i * 1.7);
-    ctx.fillStyle = `rgba(226, 240, 255, ${(alpha * twinkle * (0.45 + seeded(i * 9.7) * 0.55)).toFixed(3)})`;
+    const r = 0.65 + seeded(i * 11.3) * 1.95;
+    const twinkle = 0.55 + 0.45 * Math.sin(time * (1.1 + seeded(i * 5.2) * 2.2) + i * 1.7);
+    const warm = i % 11 === 0;
+    const cool = i % 7 === 0;
+    const rgb = warm ? '254, 240, 198' : cool ? '186, 230, 253' : '226, 240, 255';
+    ctx.fillStyle = `rgba(${rgb}, ${(alpha * twinkle * (0.4 + seeded(i * 9.7) * 0.6)).toFixed(3)})`;
     ctx.beginPath();
     ctx.arc(sx, sy, r, 0, Math.PI * 2);
     ctx.fill();
@@ -551,20 +568,24 @@ export function drawEarthGlobe(
   ctx.save();
   ctx.translate(cx, cy);
   if (showAtmosphere) {
-    drawGlowOrb(ctx, 0, 0, r * 1.48, 'rgba(56,189,248,0.34)', 'rgba(14,165,233,0.12)');
+    drawGlowOrb(ctx, 0, 0, r * 1.56, 'rgba(56,189,248,0.42)', 'rgba(14,165,233,0.14)');
+    drawGlowOrb(ctx, -r * 0.25, -r * 0.22, r * 1.22, 'rgba(186,230,253,0.22)', 'rgba(56,189,248,0)');
   }
   ctx.rotate(tiltRad);
 
-  // Axis pole
+  // Axis pole with polished metallic endpoints
   if (Math.abs(tiltRad) > 0.01) {
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+    ctx.lineWidth = 2.6;
     ctx.setLineDash([7, 6]);
     ctx.beginPath();
-    ctx.moveTo(0, -r * 1.42);
-    ctx.lineTo(0, r * 1.42);
+    ctx.moveTo(0, -r * 1.44);
+    ctx.lineTo(0, r * 1.44);
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(0, -r * 1.44, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, r * 1.44, 4, 0, Math.PI * 2); ctx.fill();
   }
 
   // Ocean sphere
@@ -573,61 +594,126 @@ export function drawEarthGlobe(
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.clip();
 
-  const og = ctx.createRadialGradient(-r * 0.35, -r * 0.3, r * 0.12, 0, 0, r);
+  const og = ctx.createRadialGradient(-r * 0.36, -r * 0.32, r * 0.08, r * 0.1, r * 0.08, r * 1.12);
   og.addColorStop(0, '#38bdf8');
-  og.addColorStop(0.55, '#0284c7');
-  og.addColorStop(1, '#082f49');
+  og.addColorStop(0.38, '#0284c7');
+  og.addColorStop(0.75, '#075985');
+  og.addColorStop(1, '#082038');
   ctx.fillStyle = og;
   ctx.fillRect(-r, -r, r * 2, r * 2);
 
-  // Scrolling stylized continents
-  const shift = ((time * 18) % (r * 2.6)) - r * 1.3;
-  ctx.fillStyle = '#22c55e';
-  const blobs: [number, number, number, number][] = [
-    [-0.55, -0.32, 0.36, 0.24],
-    [-0.38, 0.15, 0.22, 0.3],
-    [0.25, -0.22, 0.42, 0.26],
-    [0.34, 0.18, 0.28, 0.28],
-    [0.85, -0.1, 0.3, 0.24],
-    [-1.1, -0.15, 0.32, 0.25],
+  // Subtle latitude/equator shimmer band
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.12)';
+  ctx.lineWidth = 1.1;
+  for (const ly of [-0.48, 0, 0.48]) {
+    ctx.beginPath();
+    ctx.ellipse(0, ly * r, r * 1.05, r * 0.16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Multi-biome stylized continents (forests + deserts + highlands!)
+  const shift = ((time * 16) % (r * 2.8)) - r * 1.4;
+  const continents: { x: number; y: number; rx: number; ry: number; rot: number; desert?: boolean; ridge?: boolean }[] = [
+    { x: -0.62, y: -0.34, rx: 0.38, ry: 0.25, rot: 0.28, ridge: true },
+    { x: -0.42, y: 0.16, rx: 0.24, ry: 0.32, rot: -0.18, ridge: true },
+    { x: 0.18, y: -0.24, rx: 0.45, ry: 0.26, rot: 0.14, desert: true },
+    { x: 0.34, y: 0.22, rx: 0.3, ry: 0.3, rot: -0.12, desert: true },
+    { x: 0.88, y: -0.12, rx: 0.32, ry: 0.26, rot: 0.22, ridge: true },
+    { x: -1.12, y: -0.14, rx: 0.34, ry: 0.24, rot: 0.12 },
   ];
   for (let rep = -1; rep <= 1; rep++) {
-    for (const [bx, by, rx, ry] of blobs) {
+    const repX = rep * r * 2.8;
+    for (const c of continents) {
+      const lx = c.x * r + shift + repX;
+      const ly = c.y * r;
+      // Shallow turquoise coastal shelf glow
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.25)';
       ctx.beginPath();
-      ctx.ellipse(bx * r + shift + rep * r * 2.6, by * r, rx * r, ry * r, 0.25, 0, Math.PI * 2);
+      ctx.ellipse(lx, ly, c.rx * r * 1.12, c.ry * r * 1.12, c.rot, 0, Math.PI * 2);
       ctx.fill();
+
+      // Rich emerald/olive landmass gradient
+      const lg = ctx.createLinearGradient(lx - c.rx * r, ly - c.ry * r, lx + c.rx * r, ly + c.ry * r);
+      lg.addColorStop(0, '#4ade80');
+      lg.addColorStop(0.55, '#16a34a');
+      lg.addColorStop(1, '#14532d');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, c.rx * r, c.ry * r, c.rot, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Desert ochre belt
+      if (c.desert) {
+        const dg = ctx.createLinearGradient(lx - c.rx * r * 0.5, ly, lx + c.rx * r * 0.5, ly + c.ry * r * 0.4);
+        dg.addColorStop(0, '#fcd34d');
+        dg.addColorStop(1, '#d97706');
+        ctx.fillStyle = dg;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.ellipse(lx + c.rx * r * 0.1, ly - c.ry * r * 0.08, c.rx * r * 0.56, c.ry * r * 0.34, c.rot, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Stylized mountain ridge shadow strip
+      if (c.ridge) {
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(lx - c.rx * r * 0.18, ly, c.rx * r * 0.18, c.ry * r * 0.52, c.rot + 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
-  // Subtle cloud wisps
-  ctx.fillStyle = 'rgba(248, 250, 252, 0.38)';
-  const cShift = ((time * 28) % (r * 2.8)) - r * 1.4;
-  for (let i = 0; i < 6; i++) {
-    const cy2 = (-0.6 + i * 0.24) * r;
-    const cx2 = ((i * 97) % (r * 2)) - r + cShift * 0.4;
+  // Drifting volumetric cloud bands
+  const cShift = ((time * 24) % (r * 3.0)) - r * 1.5;
+  for (let i = 0; i < 8; i++) {
+    const cy2 = (-0.64 + i * 0.2) * r;
+    const cx2 = (((i * 97) % (r * 2.2)) - r * 1.1) + cShift * 0.48;
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.16)';
     ctx.beginPath();
-    ctx.ellipse(cx2, cy2, r * 0.38, r * 0.065, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx2 + 3, cy2 + 4, r * 0.38, r * 0.055, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(cx2, cy2, r * 0.38, r * 0.055, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Polar caps
-  ctx.fillStyle = 'rgba(241, 245, 249, 0.88)';
+  // Crisp polar ice caps with cyan shadow
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.94)';
   ctx.beginPath();
-  ctx.ellipse(0, -r * 0.92, r * 0.48, r * 0.16, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -r * 0.92, r * 0.52, r * 0.18, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
-  ctx.ellipse(0, r * 0.92, r * 0.42, r * 0.14, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, r * 0.92, r * 0.46, r * 0.15, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Terminator shadow on right side
-  const sh = ctx.createRadialGradient(-r * 0.42, -r * 0.25, r * 0.3, r * 0.1, 0, r * 1.15);
+  // Soft sunlight specular highlight + rich day/night terminator shadow
+  const spec = ctx.createRadialGradient(-r * 0.42, -r * 0.38, r * 0.04, -r * 0.36, -r * 0.34, r * 0.62);
+  spec.addColorStop(0, 'rgba(255,255,255,0.28)');
+  spec.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = spec;
+  ctx.fillRect(-r, -r, r * 2, r * 2);
+
+  const sh = ctx.createRadialGradient(-r * 0.44, -r * 0.28, r * 0.26, r * 0.12, r * 0.04, r * 1.18);
   sh.addColorStop(0, 'rgba(2,6,23,0)');
-  sh.addColorStop(0.7, 'rgba(2,6,23,0.12)');
-  sh.addColorStop(1, 'rgba(2,6,23,0.68)');
+  sh.addColorStop(0.64, 'rgba(2,6,23,0.12)');
+  sh.addColorStop(0.86, 'rgba(2,6,23,0.52)');
+  sh.addColorStop(1, 'rgba(2,6,23,0.8)');
   ctx.fillStyle = sh;
   ctx.fillRect(-r, -r, r * 2, r * 2);
 
   ctx.restore();
+
+  // Razor-sharp Fresnel atmosphere rim arc
+  if (showAtmosphere) {
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 1.2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -808,15 +894,21 @@ export function drawCalmMysteryScene(
   drawSkyGradient(ctx, w, h, [[0, '#020712'], [0.5, '#071426'], [1, '#0b1e36']]);
   drawStarfield(ctx, w, h, time, 110, 0.55, 1);
 
-  // Faint perspective horizon grid in deep Subnautica/Stellaris style
+  // Deep-space nebula accents (z = -0.8)
+  const nebShift = stereoShift(-0.78);
+  drawGlowOrb(ctx, w * 0.24 + nebShift, h * 0.26, Math.min(w, h) * 0.42, 'rgba(14,165,233,0.12)', 'rgba(2,6,23,0)');
+  drawGlowOrb(ctx, w * 0.78 + nebShift, h * 0.34, Math.min(w, h) * 0.38, 'rgba(99,102,241,0.10)', 'rgba(2,6,23,0)');
+
+  // Faint perspective horizon grid in deep Subnautica/Stellaris style (z = -0.45)
   ctx.save();
   const hy = h * 0.68;
+  const gShift = stereoShift(-0.45);
   ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
   ctx.lineWidth = 1;
   for (let i = -8; i <= 8; i++) {
     ctx.beginPath();
-    ctx.moveTo(w * 0.5 + i * 52, hy);
-    ctx.lineTo(w * 0.5 + i * 240, h);
+    ctx.moveTo(w * 0.5 + i * 52 + gShift, hy);
+    ctx.lineTo(w * 0.5 + i * 240 + gShift * 0.35, h);
     ctx.stroke();
   }
   for (let r = 0; r < 5; r++) {
@@ -829,33 +921,32 @@ export function drawCalmMysteryScene(
   }
   ctx.restore();
 
-  // Gentle breathing ambient halo centered in upper canvas
+  // Gentle breathing ambient halo centered in upper canvas (z = 0 focal plane)
   const cx = w * 0.5;
-  const cy = h * 0.36;
+  const cy = h * 0.38;
   const pulse = 1 + Math.sin(time * 1.2) * 0.06;
-  drawGlowOrb(ctx, cx, cy, 190 * pulse, 'rgba(56, 189, 248, 0.16)', 'rgba(14, 165, 233, 0)');
+  drawGlowOrb(ctx, cx, cy, 195 * pulse, 'rgba(56, 189, 248, 0.16)', 'rgba(14, 165, 233, 0)');
 
-  // Thin orbital compass rings (zero labels, zero answer spoilers!)
   ctx.save();
   ctx.translate(cx, cy);
   ctx.strokeStyle = accentHex === '#f59e0b'
-    ? 'rgba(245, 158, 11, 0.22)'
+    ? 'rgba(245, 158, 11, 0.24)'
     : accentHex === '#10b981'
-    ? 'rgba(16, 185, 129, 0.22)'
-    : 'rgba(56, 189, 248, 0.22)';
+    ? 'rgba(16, 185, 129, 0.24)'
+    : 'rgba(56, 189, 248, 0.24)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 148, 42, -0.18 + Math.sin(time * 0.25) * 0.05, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 152, 44, -0.18 + Math.sin(time * 0.25) * 0.05, 0, Math.PI * 2);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, 92 * pulse, 0, Math.PI * 2);
+  ctx.arc(0, 0, 96 * pulse, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Orbiting telemetry node dot
+  // Orbiting telemetry node dot slightly forward (z = +0.28)
   const a = time * 0.55;
-  const nx = Math.cos(a) * 148;
-  const ny = Math.sin(a) * 42;
-  drawGlowOrb(ctx, nx, ny, 14, 'rgba(224,242,254,0.85)', 'rgba(56,189,248,0)');
+  const nx = Math.cos(a) * 152 + stereoShift(0.28);
+  const ny = Math.sin(a) * 44;
+  drawGlowOrb(ctx, nx, ny, 14, 'rgba(224,242,254,0.88)', 'rgba(56,189,248,0)');
   ctx.restore();
 }
 
@@ -902,14 +993,55 @@ export function drawBulgariaOutline(
     ctx.rotate(Math.PI);
     ctx.translate(-w * 0.5, -h * 0.5);
   }
-  ctx.fillStyle = fill;
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  poly.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(w * px, h * py) : ctx.lineTo(w * px, h * py)));
-  ctx.closePath();
+  const trace = (ox = 0, oy = 0) => {
+    ctx.beginPath();
+    poly.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(w * px + ox, h * py + oy) : ctx.lineTo(w * px + ox, h * py + oy)));
+    ctx.closePath();
+  };
+
+  // 2.5D extruded relief cliff shadow
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
+  trace(6, 14);
   ctx.fill();
+  ctx.fillStyle = 'rgba(6, 78, 59, 0.85)';
+  trace(3, 7);
+  ctx.fill();
+
+  // Main rich relief gradient landmass
+  const bg = ctx.createLinearGradient(w * 0.16, h * 0.25, w * 0.85, h * 0.76);
+  bg.addColorStop(0, fill);
+  bg.addColorStop(0.55, 'rgba(16, 185, 129, 0.34)');
+  bg.addColorStop(1, 'rgba(5, 150, 105, 0.22)');
+  ctx.fillStyle = bg;
+  trace(0, 0);
+  ctx.fill();
+
+  // Stylized mountain spine ridges (Stara Planina & Rila/Rhodopes)
+  ctx.save();
+  trace(0, 0);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(241, 245, 249, 0.22)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.2, h * 0.45);
+  ctx.quadraticCurveTo(w * 0.5, h * 0.41, w * 0.78, h * 0.46);
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.2)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.26, h * 0.62);
+  ctx.quadraticCurveTo(w * 0.42, h * 0.67, w * 0.6, h * 0.69);
+  ctx.stroke();
+  ctx.restore();
+
+  // Luminous crisp national contour border
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 3.2;
+  ctx.shadowColor = stroke;
+  ctx.shadowBlur = 12;
+  trace(0, 0);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
   ctx.restore();
 }
 

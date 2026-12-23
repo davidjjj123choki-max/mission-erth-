@@ -1,4 +1,9 @@
-import type { InteractiveTask, LessonFlowData, MissionData } from './types';
+import type {
+  InteractiveTask,
+  LessonFlowData,
+  MissionData,
+  TaskOption,
+} from './types';
 
 /**
  * Strips all Unicode emojis and pictographs so UI controls, choices,
@@ -20,14 +25,18 @@ function hashStr(str: string): number {
   return Math.abs(h);
 }
 
-/** Deterministically shuffles options and tracks the new correct index. */
+/** Deterministically shuffles TaskOption[] while keeping exact 1-to-1 effectId & reactionText binding. */
 export function shuffleOptions(
-  options: string[],
+  options: TaskOption[],
   correctIndex: number,
   seed: string
-): { options: string[]; correctIndex: number } {
-  const clean = options.map((o) => stripEmojis(o));
-  const tagged = clean.map((text, idx) => ({ text, isCorrect: idx === correctIndex }));
+): { options: TaskOption[]; correctIndex: number } {
+  const clean: TaskOption[] = options.map((o) => ({
+    text: stripEmojis(o.text),
+    effectId: o.effectId,
+    reactionText: stripEmojis(o.reactionText),
+  }));
+  const tagged = clean.map((opt, idx) => ({ opt, isCorrect: idx === correctIndex }));
 
   let s = hashStr(seed) || 1;
   const nextRand = () => {
@@ -41,8 +50,44 @@ export function shuffleOptions(
   }
 
   return {
-    options: tagged.map((t) => t.text),
+    options: tagged.map((t) => t.opt),
     correctIndex: tagged.findIndex((t) => t.isCorrect),
+  };
+}
+
+/** Returns exact 1-to-1 visual effect payload triggered by clicking optionIndex on task. */
+export function getEffectPayload(
+  task: InteractiveTask,
+  optionIndex: number
+): { effectId: string; reactionText: string; isCorrect: boolean; stageIndex: number } {
+  const safeIndex = Math.min(Math.max(0, optionIndex), Math.max(0, task.options.length - 1));
+  const chosen = task.options[safeIndex];
+  const isCorrect = safeIndex === task.correctIndex;
+  const fallbackStage = isCorrect ? task.targetStageIndex : task.disasterStageIndex;
+
+  if (!chosen) {
+    return {
+      effectId: `stage:${fallbackStage}`,
+      reactionText: isCorrect ? task.correctFeedback : task.wrongFeedback,
+      isCorrect,
+      stageIndex: fallbackStage,
+    };
+  }
+
+  // Legacy stage-coded options carry explicit stage index inside effectId ("stage:N")
+  let stageIndex = fallbackStage;
+  if (chosen.effectId.startsWith('stage:')) {
+    const parsed = Number.parseInt(chosen.effectId.slice('stage:'.length), 10);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      stageIndex = parsed;
+    }
+  }
+
+  return {
+    effectId: chosen.effectId,
+    reactionText: chosen.reactionText || (isCorrect ? task.correctFeedback : task.wrongFeedback),
+    isCorrect,
+    stageIndex,
   };
 }
 
@@ -56,7 +101,6 @@ function ensureNonSpoilerHint(hint: string, correctOption: string, fallback: str
   if (cleanCorrect.length >= 4 && cleanHint.toLowerCase().includes(cleanCorrect)) {
     return fallback;
   }
-  // Also guard against individual key words >= 5 chars from short single-word answers
   if (cleanCorrect.split(/\s+/).length === 1 && cleanCorrect.length >= 5) {
     if (cleanHint.toLowerCase().includes(cleanCorrect)) return fallback;
   }
@@ -76,332 +120,89 @@ function pickGenericHint(seed: string): string {
   return GENERIC_NON_SPOILER_HINTS[hashStr(seed) % GENERIC_NON_SPOILER_HINTS.length];
 }
 
-interface CustomTaskSpec {
-  prompt: string;
-  options: string[];
-  correct: number;
-  ok: string;
-  hint: string;
-  targetStage?: number;
-  disasterStage?: number;
+function wrapLegacyOptions(
+  rawOptions: string[],
+  correctIndex: number,
+  correctStageIdx: number,
+  disasterStageIdx: number,
+  correctReaction: string,
+  wrongReaction: string
+): TaskOption[] {
+  return rawOptions.map((text, idx) => {
+    const isCorrect = idx === correctIndex;
+    const stageIdx = isCorrect ? correctStageIdx : disasterStageIdx;
+    return {
+      text: stripEmojis(text),
+      effectId: `stage:${stageIdx}`,
+      reactionText: stripEmojis(isCorrect ? correctReaction : wrongReaction),
+    };
+  });
 }
-
-/**
- * Handcrafted sharp, dynamic, non-repetitive 10-question sets for showcase lessons.
- * Every prompt is <= 1 sentence and every wrong hint guides WITHOUT leaking the answer.
- */
-const CUSTOM_LESSON_TASKS: Record<string, CustomTaskSpec[]> = {
-  s8_1: [
-    {
-      prompt: 'Коя форма на Земята запазва океаните в равновесие без да изтичат в космоса?',
-      options: ['Плосък диск', 'Куб', 'Идеална сфера', 'Геоид'],
-      correct: 3,
-      ok: 'Точно! Земята е геоид — леко сплесната при полюсите и издута при екватора.',
-      hint: 'Не съвсем — помисли за сплескването при полюсите заради въртенето!',
-      targetStage: 3,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Какво би се случило с океаните, ако планетата беше плосък диск?',
-      options: ['Водата се разлива през ръба', 'Океаните замръзват мигновено', 'Няма вятър над сушата', 'Гравитацията се удвоява'],
-      correct: 0,
-      ok: 'Вярно! Без сферична гравитация океаните щяха да образуват гигантски водопади към космоса.',
-      hint: 'Погледни ръба на диска — какво тегли водата надолу?',
-      targetStage: 3,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'С колко километра екваториалният радиус превишава полярния?',
-      options: ['21 км', '210 км', '2 км', '635 км'],
-      correct: 0,
-      ok: 'Прецизно! 6378 км при екватора срещу 6357 км при полюсите — разликата е 21 км.',
-      hint: 'Сравни двата радиуса на холограмната мрежа — разликата е изненадващо малка!',
-      targetStage: 3,
-      disasterStage: 2,
-    },
-    {
-      prompt: 'Каква е приблизителната обиколка на Земята по екватора?',
-      options: ['40 075 км', '12 742 км', '6378 км', '100 000 км'],
-      correct: 0,
-      ok: 'Отлично! Обиколката по екватора е около 40 075 км — почти 100 пъти София–Варна.',
-      hint: 'Не бъркай диаметъра или радиуса с цялата обиколка!',
-      targetStage: 3,
-      disasterStage: 2,
-    },
-    {
-      prompt: 'Коя сила леко сплесква планетата при полюсите?',
-      options: ['Въртенето около оста', 'Тежестта на айсбергите', 'Морските вълни', 'Слънчевият вятър'],
-      correct: 0,
-      ok: 'Браво! Центробежната сила от въртенето изтласква масата към екватора.',
-      hint: 'Помисли как се разтяга въртящо се кълбо от тесто или глина!',
-      targetStage: 3,
-      disasterStage: 1,
-    },
-    {
-      prompt: 'Ако Земята беше огромен куб, къде щеше да се събира водата?',
-      options: ['В центъра на стените', 'Само по острите ръбове', 'Само по върховете', 'Равномерно навсякъде'],
-      correct: 0,
-      ok: 'Точно! Гравитацията тегли водата към най-близката точка до центъра — средата на всяка стена.',
-      hint: 'Коя точка от една плоска стена е най-близо до центъра на планетата?',
-      targetStage: 3,
-      disasterStage: 1,
-    },
-    {
-      prompt: 'Кой географски факт пръв доказал на моряците, че Земята е кръгла?',
-      options: ['Корабът изчезва с корпуса надолу', 'Приливите спират по обяд', 'Луната свети само през зимата', 'Компасите сочат към екватора'],
-      correct: 0,
-      ok: 'Класика! На хоризонта първо потъва корпусът, а мачтата остава видима най-дълго.',
-      hint: 'Представи си кораб, който се отдалечава от брега към открито море.',
-      targetStage: 3,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Кой радиус на Земята е най-къс?',
-      options: ['Полярният (6357 км)', 'Екваториалният (6378 км)', 'Тропичният (6400 км)', 'Всички са равни'],
-      correct: 0,
-      ok: 'Вярно! Поради сплескването разстоянието от центъра до полюса е най-малко.',
-      hint: 'Спомни си къде земната повърхност е леко притисната навътре.',
-      targetStage: 3,
-      disasterStage: 2,
-    },
-    {
-      prompt: 'Кой е първият мореплавател, доказал с експедиция, че Земята може да се обиколи?',
-      options: ['Фернандо Магелан', 'Васко да Гама', 'Джеймс Кук', 'Марко Поло'],
-      correct: 0,
-      ok: 'Точно! Експедицията на Магелан (1519–1522) доказва практически кълбовидността на Земята.',
-      hint: 'Потърси експедицията от началото на XVI век, тръгнала на запад от Испания.',
-      targetStage: 3,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Каква е приблизителната площ на цялата земна повърхност?',
-      options: ['510 млн. км²', '51 млн. км²', '149 млн. км²', '361 млн. км²'],
-      correct: 0,
-      ok: 'Отлично! Около 510 млн. км², от които 71% са океани и морета.',
-      hint: 'Внимавай — 149 млн. е само сушата, а 361 млн. са само океаните!',
-      targetStage: 3,
-      disasterStage: 2,
-    },
-  ],
-  s8_2: [
-    {
-      prompt: 'Под какъв ъгъл е наклонена земната ос спрямо вертикалата?',
-      options: ['23,5°', '0°', '45°', '90°'],
-      correct: 0,
-      ok: 'Точно! Наклонът от 23,5° дарява Земята с четири балансирани сезона.',
-      hint: 'Нито изправена, нито легнала — потърси реалния ъгъл на планетата!',
-      targetStage: 2,
-      disasterStage: 1,
-    },
-    {
-      prompt: 'Какво причинява наклон от 90° на земната ос?',
-      options: ['6 месеца ден и 6 месеца нощ', 'Пълна липса на сезони', 'Денят става 120 часа', 'Слънцето спира да свети'],
-      correct: 0,
-      ok: 'Вярно! Единият полюс прегаря под слънцето половин година, докато другият замръзва.',
-      hint: 'Представи си планета, която се търкаля по орбитата си настрани.',
-      targetStage: 2,
-      disasterStage: 1,
-    },
-    {
-      prompt: 'За колко време Земята прави едно пълно завъртане около оста си?',
-      options: ['24 часа', '365 дни', '30 дни', '12 часа'],
-      correct: 0,
-      ok: 'Браво! Именно 24-часовото въртене създава ритъма на деня и нощта.',
-      hint: 'Това е продължителността на едно пълно денонощие.',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Кога в България е най-дългият ден през годината?',
-      options: ['21–22 юни', '21–22 декември', '21 март', '23 септември'],
-      correct: 0,
-      ok: 'Отлично! На лятното слънцестоене Слънцето е най-високо над Северното полукълбо.',
-      hint: 'Помисли за началото на астрономическото лято!',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Какво щеше да стане със сезоните, ако наклонът беше 0°?',
-      options: ['Няма да има сезони', 'Зимата ще трае 10 месеца', 'Лятото ще стане два пъти по-дълго', 'Денят ще изчезне'],
-      correct: 0,
-      ok: 'Точно! Всяко място щеше да получава еднакво количество слънчева светлина целогодишно.',
-      hint: 'Без наклон лъчите удрят под един и същ ъгъл през цялата година.',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'На колко часови пояса е разделена Земята?',
-      options: ['24', '12', '36', '15'],
-      correct: 0,
-      ok: 'Вярно! 24 пояса по 15° географска дължина покриват целите 360°.',
-      hint: 'Броят им съвпада с часовете в едно денонощие.',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'В коя посока се върти Земята около оста си?',
-      options: ['От запад на изток', 'От изток на запад', 'От север на юг', 'Постоянно я сменя'],
-      correct: 0,
-      ok: 'Прецизно! Затова Слънцето привидно изгрява на изток и залязва на запад.',
-      hint: 'Помисли защо Япония посреща изгрева преди Европа!',
-      targetStage: 2,
-      disasterStage: 1,
-    },
-    {
-      prompt: 'Кога денят и нощта са равни навсякъде по планетата?',
-      options: ['21 март и 23 септември', '21 юни и 21 декември', '1 януари и 1 юли', 'Само на 22 юни'],
-      correct: 0,
-      ok: 'Браво! Това са пролетното и есенното равноденствие.',
-      hint: 'Търси дните, в които започват пролетта и есента!',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'За колко време Земята обикаля Слънцето?',
-      options: ['365 дни и 6 часа', '24 часа', '180 дни', '400 дни'],
-      correct: 0,
-      ok: 'Точно! Натрупаните 6 часа образуват един високосен ден на всеки 4 години.',
-      hint: 'Оттук идва и 29 февруари веднъж на четири години.',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'С колко градуса се измества един часови пояс?',
-      options: ['15°', '24°', '10°', '30°'],
-      correct: 0,
-      ok: 'Супер! 360° разделено на 24 часа дава точно 15° на час.',
-      hint: 'Раздели пълната окръжност (360°) на часовете в денонощието.',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-  ],
-  s8_6: [
-    {
-      prompt: 'Кой процес превръща морската вода в невидима водна пара?',
-      options: ['Изпарение', 'Кондензация', 'Валеж', 'Инфилтрация'],
-      correct: 0,
-      ok: 'Точно! Слънчевата топлина дава енергия на водните молекули да се издигнат нагоре.',
-      hint: 'Помисли какво става с локвата след горещ слънчев ден.',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Какво се случва с водната пара, когато се издигне високо в студения въздух?',
-      options: ['Кондензира в облаци', 'Превръща се в сол', 'Изчезва в космоса', 'Спуска се като лава'],
-      correct: 0,
-      ok: 'Вярно! Охладената пара се превръща в микроскопични капчици или ледени кристалчета.',
-      hint: 'Спомни си капките по студено стъкло в топла стая.',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Какъв дял от водата на Земята е солена океанска вода?',
-      options: ['Около 97%', 'Около 50%', 'Около 25%', 'Около 10%'],
-      correct: 0,
-      ok: 'Точно! Едва около 3% от водата на планетата е сладка, и голяма част е в ледници.',
-      hint: 'Световният океан доминира водните запаси много повече, отколкото мислим.',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Кой е основният двигател, който задвижва кръговрата на водата?',
-      options: ['Слънчевата енергия', 'Морските течения', 'Лунното привличане', 'Вулканичният дим'],
-      correct: 0,
-      ok: 'Браво! Без слънчева топлина водата не би могла да се изпари и издигне.',
-      hint: 'Какво затопля океаните и задейства изпарението всеки ден?',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Как се нарича валеж, образуван от замръзване на капки във вертикални буреносни течения?',
-      options: ['Градушка', 'Роса', 'Слана', 'Мъгла'],
-      correct: 0,
-      ok: 'Точно! Силните възходящи потоци в купесто-дъждовните облаци наслояват лед.',
-      hint: 'Търси твърдия летен валеж, който удря посевите и покривите.',
-      targetStage: 2,
-      disasterStage: 1,
-    },
-    {
-      prompt: 'Къде се съхранява най-голямата част от сладката вода на Земята?',
-      options: ['В ледниците и полярните шапки', 'В реките', 'В облаците', 'В блатата'],
-      correct: 0,
-      ok: 'Вярно! Антарктида и Гренландия заключват близо 70% от сладката вода.',
-      hint: 'Погледни белите полярни региони на картата!',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Коя сила връща дъждовните капки и снежинките обратно към сушата?',
-      options: ['Гравитацията', 'Магнетизмът', 'Слънчевият вятър', 'Въртенето на Луната'],
-      correct: 0,
-      ok: 'Точно! Когато капките натежат достатъчно, те падат под действието на тежестта.',
-      hint: 'Каква сила държи всичко на земната повърхност?',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Какво представлява мъглата?',
-      options: ['Облак близо до земната повърхност', 'Замръзнал дъжд', 'Подземна пара', 'Прахова буря'],
-      correct: 0,
-      ok: 'Браво! Мъглата е кондензирана водна пара точно над земята или водата.',
-      hint: 'Сравни видимостта при ходене из планински облак.',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-    {
-      prompt: 'Каква е ролята на горите за кръговрата на водата?',
-      options: ['Задържат влагата и подхранват реките', 'Спират образуването на облаци', 'Пресушават почвата завинаги', 'Превръщат дъжда в сол'],
-      correct: 0,
-      ok: 'Отлично! Корените забавят оттока, а листата връщат влага чрез транспирация.',
-      hint: 'Помисли защо наводненията са по-силни след изсичане на планините.',
-      targetStage: 2,
-      disasterStage: 1,
-    },
-    {
-      prompt: 'Как се нарича преминаването на водата през почвата към подземните водоносни хоризонти?',
-      options: ['Инфилтрация', 'Изпарение', 'Кондензация', 'Сублимация'],
-      correct: 0,
-      ok: 'Точно! Инфилтрацията пълни кладенците, изворите и карстовите реки.',
-      hint: 'Търси думата за „попиване“ навътре в скалите и почвата.',
-      targetStage: 2,
-      disasterStage: 0,
-    },
-  ],
-};
 
 /** Builds crisp 10-second Bulgarian story intro subtitles for any lesson. */
 function buildIntroSubtitles(m: MissionData): [string, string, string] {
   const titleClean = stripEmojis(m.title);
   const briefClean = stripEmojis(m.briefing);
 
-  if (m.id === 's8_1') {
-    return [
-      'Преди 4,5 милиарда години космически скали се сблъскват в пространството.',
-      'Гравитацията ги обединява, а въртенето оформя нашата планета Земя.',
-      'Провери коя форма запазва океаните в 10 динамични стъпки.',
-    ];
+  switch (m.id) {
+    case 's8_1':
+      return [
+        'Слънцето държи Земята в тясната обитаема зона на Слънчевата система.',
+        'Огромният Юпитер пази планетата от космически скали и комети.',
+        'Провери как всяка орбита променя съдбата на океаните в 10 стъпки.',
+      ];
+    case 's8_2':
+      return [
+        'Преди 4,5 милиарда години космически скали се слепват от гравитацията.',
+        'Въртенето леко сплесква полюсите и оформя истинския геоид.',
+        'Сравни куб, диск, гигантска планета и реалните размери на Земята.',
+      ];
+    case 's8_3':
+      return [
+        'На всеки 24 часа Земята завърта континентите от тъмнина към светлина.',
+        'Околоосното въртене ражда деня, нощта, часовите пояси и Кориолис.',
+        'Провери какво става, ако въртенето спре, се ускори или се обърне.',
+      ];
+    case 's8_4':
+      return [
+        'Наклонът от 23,5° води планетата през четири балансирани сезона.',
+        'Равноденствията и слънцестоенията сменят ъгъла на слънчевите лъчи.',
+        'Изпробвай какъв свят настава при 0° и 90° наклон на оста.',
+      ];
+    case 's8_5':
+      return [
+        'Атмосферата е невидим щит от азот, кислород и защитен озонов слой.',
+        'Тя изгаря метеоритите, спира UV лъчите и пази топлинния баланс.',
+        'Виж ефекта на парниковия газ, озоновата дупка и тънкия въздух.',
+      ];
+    case 's8_6':
+      return [
+        'Разликата в атмосферното налягане задвижва ветрове над целия глобус.',
+        'Силата на Кориолис завърта циклоните обратно на часовниковата стрелка.',
+        'Анализирай пасати, мусони, циклони и антициклони в 10 стъпки.',
+      ];
+    case 's8_7':
+      return [
+        'Слънцето изпарява вода от океаните и я вдига високо като пара.',
+        'Охлаждането ражда мощни купесто-дъждовни облаци, дъжд, град и сняг.',
+        'Проследи всяка фаза на водния кръговрат и валежите над планините.',
+      ];
+    case 's8_8':
+      return [
+        'Географската ширина подрежда поясите от горещия екватор до полюсите.',
+        'Океани, течения и релеф рисуват растителността и температурите.',
+        'Подреди климатичните пояси и провери последиците от обърнат климат.',
+      ];
+    case 'grand_finale':
+      return [
+        'Знанията от 8., 9. и 10. клас се обединяват в едно финално изпитание.',
+        'Всяко твое решение активира глобална симулация на планетата и България.',
+        'Премини 10-те финални въпроса и отключи официалната си диплома.',
+      ];
+    default:
+      break;
   }
-  if (m.id === 's8_2') {
-    return [
-      'Земята се върти около наклонената си ос и обикаля около Слънцето.',
-      'Ъгълът на лъчите се мени непрекъснато и ражда четирите сезона.',
-      'Разгадай космическия часовник на планетата в 10 стъпки.',
-    ];
-  }
-  if (m.id === 's8_6') {
-    return [
-      'Слънцето нагрява океана и невидима пара полита нагоре в небето.',
-      'Високо горе тя се превръща в облаци, дъжд, сняг и буйни реки.',
-      'Проследи целия кръговрат на водата в 10 интерактивни стъпки.',
-    ];
-  }
-  if (m.id === 'grand_finale') {
-    return [
-      'Знанията от 8., 9. и 10. клас се обединяват в едно финално изпитание.',
-      'Всяко твое решение активира глобална симулация на планетата и България.',
-      'Премини 10-те финални въпроса и отключи официалната си диплома.',
-    ];
-  }
+
   if (m.grade === 8) {
     return [
       `Природна симулация: ${titleClean}.`,
@@ -426,6 +227,7 @@ function buildIntroSubtitles(m: MissionData): [string, string, string] {
 /**
  * Generates EXACTLY 10 sharp, non-repetitive, zero-spoiler interactive tasks
  * for every lesson across Seasons 1, 2, 3, and Grand Finale.
+ * Every option has a mandatory 1-to-1 `effectId` and `reactionText`.
  */
 export function buildTenStepLessonFlow(m: MissionData): LessonFlowData {
   const stages = m.animationStages;
@@ -451,7 +253,7 @@ export function buildTenStepLessonFlow(m: MissionData): LessonFlowData {
   const pushTask = (
     id: string,
     prompt: string,
-    options: string[],
+    options: TaskOption[],
     correctIndex: number,
     correctFeedback: string,
     wrongHint: string,
@@ -461,7 +263,7 @@ export function buildTenStepLessonFlow(m: MissionData): LessonFlowData {
     const cleanPrompt = stripEmojis(prompt);
     if (usedPrompts.has(cleanPrompt) || options.length < 2) return;
     usedPrompts.add(cleanPrompt);
-    const correctOptionRaw = options[correctIndex] ?? '';
+    const correctOptionRaw = options[correctIndex]?.text ?? '';
     const safeHint = ensureNonSpoilerHint(
       wrongHint,
       correctOptionRaw,
@@ -483,19 +285,18 @@ export function buildTenStepLessonFlow(m: MissionData): LessonFlowData {
     });
   };
 
-  // 0) Handcrafted showcase lessons (10 razor-sharp unique questions each)
-  const custom = CUSTOM_LESSON_TASKS[m.id];
-  if (custom) {
-    custom.forEach((spec, idx) => {
+  // 0) Priority: handcrafted per-lesson customTasks with true 1-to-1 effectId per option
+  if (m.customTasks && m.customTasks.length > 0) {
+    m.customTasks.forEach((ct, idx) => {
       pushTask(
-        `${m.id}_c_${idx}`,
-        spec.prompt,
-        spec.options,
-        spec.correct,
-        spec.ok,
-        spec.hint,
-        spec.targetStage ?? correctStageIdx,
-        spec.disasterStage ?? pickDisaster(idx)
+        ct.id || `${m.id}_ct_${idx}`,
+        ct.prompt,
+        ct.options,
+        ct.correctIndex,
+        ct.correctFeedback,
+        ct.wrongFeedback,
+        ct.targetStageIndex,
+        ct.disasterStageIndex
       );
     });
   } else {
@@ -508,15 +309,18 @@ export function buildTenStepLessonFlow(m: MissionData): LessonFlowData {
         'Близо си — провери мащаба или географското разположение.',
         'Внимавай — този избор е често срещана географска заблуда.',
       ];
+      const okMsg = 'Точен отговор! Виж как сцената оживява.';
+      const wrongHint = cleanWrongHints[qi % cleanWrongHints.length];
+      const disIdx = pickDisaster(qi);
       pushTask(
         `${m.id}_q_${qi}`,
         q.q,
-        q.options,
+        wrapLegacyOptions(q.options, q.correct, correctStageIdx, disIdx, okMsg, wrongHint),
         q.correct,
-        'Точен отговор! Виж как сцената оживява.',
-        cleanWrongHints[qi % cleanWrongHints.length],
+        okMsg,
+        wrongHint,
         correctStageIdx,
-        pickDisaster(qi)
+        disIdx
       );
     });
 
@@ -528,19 +332,22 @@ export function buildTenStepLessonFlow(m: MissionData): LessonFlowData {
         const ci = mg.categories.findIndex((c) => c.id === it.correctCategory);
         if (ci === -1) return;
         const promptVariants = [
-          `Къде точно принадлежи „${stripEmojis(it.label)}“?`,
-          `Как класифицираш „${stripEmojis(it.label)}“ — ${stripEmojis(it.clue)}?`,
-          `С кое понятие свързваш „${stripEmojis(it.label)}“?`,
+          `Защо явлението „${stripEmojis(it.label)}“ се обяснява точно чрез следното?`,
+          `Кой механизъм стои зад „${stripEmojis(it.label)}“ — ${stripEmojis(it.clue)}?`,
+          `Кой процес поражда „${stripEmojis(it.label)}“ в природата или обществото?`,
         ];
+        const okMsg = 'Браво! Причинно-следствената връзка е напълно точна.';
+        const wrongHint = `Помисли за причината: ${stripEmojis(it.clue)}.`;
+        const disIdx = pickDisaster(ii + 1);
         pushTask(
           `${m.id}_match_${ii}`,
           promptVariants[ii % promptVariants.length],
-          catLabels,
+          wrapLegacyOptions(catLabels, ci, correctStageIdx, disIdx, okMsg, wrongHint),
           ci,
-          'Браво! Връзката е напълно точна.',
-          `Не съвсем — подсказка: ${stripEmojis(it.clue)}.`,
+          okMsg,
+          wrongHint,
           correctStageIdx,
-          pickDisaster(ii + 1)
+          disIdx
         );
       });
     } else if (mg.kind === 'order') {
@@ -553,19 +360,22 @@ export function buildTenStepLessonFlow(m: MissionData): LessonFlowData {
         if (ci === -1) return;
         const promptText =
           pos === 0
-            ? `От какво започва редицата „${stripEmojis(mg.title)}“?`
+            ? `Какво отключва началото на процеса „${stripEmojis(mg.title)}“?`
             : pos === mg.correctOrder.length - 1
-            ? `Кое завършва редицата „${stripEmojis(mg.title)}“?`
-            : `Кой елемент идва под номер ${pos + 1} в „${stripEmojis(mg.title)}“?`;
+            ? `До какъв краен резултат води веригата „${stripEmojis(mg.title)}“?`
+            : `Кой етап настъпва непосредствено като стъпка ${pos + 1} в „${stripEmojis(mg.title)}“?`;
+        const okMsg = `Отлично! Причина и следствие на етап ${pos + 1} съвпадат.`;
+        const wrongHint = 'Проследи кое се случва първо и какво го поражда!';
+        const disIdx = pickDisaster(pos);
         pushTask(
           `${m.id}_ord_${pos}`,
           promptText,
-          allLabels,
+          wrapLegacyOptions(allLabels, ci, correctStageIdx, disIdx, okMsg, wrongHint),
           ci,
-          `Отлично! Позиция ${pos + 1} е подредена точно.`,
-          'Посоката или етапът не съвпадат — проследи последователността!',
+          okMsg,
+          wrongHint,
           correctStageIdx,
-          pickDisaster(pos)
+          disIdx
         );
       });
     } else if (mg.kind === 'weather') {
@@ -573,45 +383,55 @@ export function buildTenStepLessonFlow(m: MissionData): LessonFlowData {
       mg.cities.forEach((c, ciIdx) => {
         const correctSym = mg.symbols.findIndex((s) => s.id === c.correctSymbol);
         if (correctSym === -1) return;
+        const okMsg = `Точна прогноза за ${stripEmojis(c.name)}!`;
+        const wrongHint = `Подсказка за ${stripEmojis(c.name)}: ${stripEmojis(c.clue)}.`;
+        const disIdx = pickDisaster(ciIdx);
         pushTask(
           `${m.id}_wx_${ciIdx}`,
-          `Каква прогноза отчиташ в ${stripEmojis(c.name)} при ${stripEmojis(c.temp)}?`,
-          symLabels,
+          `Какво време би настъпило в ${stripEmojis(c.name)}, ако термометърът показва ${stripEmojis(c.temp)}?`,
+          wrapLegacyOptions(symLabels, correctSym, correctStageIdx, disIdx, okMsg, wrongHint),
           correctSym,
-          `Точна прогноза за ${stripEmojis(c.name)}!`,
-          `Подсказка за ${stripEmojis(c.name)}: ${stripEmojis(c.clue)}.`,
+          okMsg,
+          wrongHint,
           correctStageIdx,
-          pickDisaster(ciIdx)
+          disIdx
         );
       });
     } else if (mg.kind === 'escape') {
       mg.stages.forEach((st, si) => {
+        const okMsg = `Ключ ${si + 1} отключен! Цифра от кода: ${st.digit}.`;
+        const wrongHint = `Ключът остава заключен — провери условието на „${stripEmojis(st.title)}“!`;
         pushTask(
           `${m.id}_esc_${si}`,
           stripEmojis(st.question),
-          st.options,
+          wrapLegacyOptions(st.options, st.correct, correctStageIdx, 0, okMsg, wrongHint),
           st.correct,
-          `Ключ ${si + 1} отключен! Цифра от кода: ${st.digit}.`,
-          `Ключът остава заключен — провери условието на „${stripEmojis(st.title)}“!`,
+          okMsg,
+          wrongHint,
           correctStageIdx,
           0
         );
       });
     }
 
-    // 3) Fill remaining slots up to 10 with distinct, punchy scenario checks
-    //    drawn from animationStages (never leaking the answer, no canned templates!)
+    // 3) Cause-and-effect scenario questions from animationStages
     const correctSt = stages[correctStageIdx];
     const mistakeSts = stages.filter((s) => s.isMistake);
 
     if (rawTasks.length < 10 && mistakeSts.length > 0 && correctSt) {
+      const okMsg = 'Блестящо! Системата остава в устойчив природен баланс.';
+      const wrongHint = 'Този сценарий нарушава равновесието — наблюдавай сглобяването!';
       pushTask(
         `${m.id}_sim_best`,
-        `Кой сценарий поддържа баланса в „${stripEmojis(m.shortTitle)}“?`,
-        stages.map((s) => s.label),
+        `Какво би осигурило стабилно равновесие в „${stripEmojis(m.shortTitle)}“?`,
+        stages.map((s, idx) => ({
+          text: stripEmojis(s.label),
+          effectId: `stage:${idx}`,
+          reactionText: stripEmojis(s.shortNote || (idx === correctStageIdx ? okMsg : wrongHint)),
+        })),
         correctStageIdx,
-        'Блестящо! Системата работи в пълен природен баланс.',
-        'Този сценарий разрушава равновесието — виж реакцията на екрана!',
+        okMsg,
+        wrongHint,
         correctStageIdx,
         fallbackDisaster
       );
@@ -621,22 +441,33 @@ export function buildTenStepLessonFlow(m: MissionData): LessonFlowData {
       if (rawTasks.length >= 10) return;
       const otherMistakes = mistakeSts.filter((_, idx) => idx !== mIdx);
       const distractors = [
-        'Процесът протича напълно без промяна',
-        otherMistakes[0] ? `Предизвиква само сценарий „${stripEmojis(otherMistakes[0].label)}“` : 'Превръща океаните в суша за секунди',
+        'Нищо не се променя и системата остава стабилна',
+        otherMistakes[0]
+          ? `Случва се само „${stripEmojis(otherMistakes[0].label)}“`
+          : 'Всички океани изчезват мигновено',
       ];
+      const okMsg = 'Точно! Предвиди реалната последица от този сценарий.';
+      const wrongHint = 'Опитай пак — представи си физически какво се променя в анимацията!';
+      const disIdx = stages.indexOf(ms);
       pushTask(
         `${m.id}_conseq_${mIdx}`,
-        `Каква грешка показва моделът „${stripEmojis(ms.label)}“?`,
-        [stripEmojis(ms.shortNote).replace(/^грешка!\s*/i, ''), ...distractors],
+        `Какво би станало, ако в природата настъпи „${stripEmojis(ms.label)}“?`,
+        wrapLegacyOptions(
+          [stripEmojis(ms.shortNote).replace(/^грешка!\s*/i, ''), ...distractors],
+          0,
+          correctStageIdx,
+          disIdx,
+          okMsg,
+          wrongHint
+        ),
         0,
-        'Точно! Разпозна причината за природния срив.',
-        'Опитай пак — представи си какво физически се обърква в този модел!',
+        okMsg,
+        wrongHint,
         correctStageIdx,
-        stages.indexOf(ms)
+        disIdx
       );
     });
 
-    // Final distinct reverse-clue question if still under 10
     const reverseBank: { prompt: string; options: string[]; correct: number; hint: string }[] = [
       {
         prompt: `Кое твърдение описва най-точно темата „${stripEmojis(m.title)}“?`,
@@ -683,31 +514,35 @@ export function buildTenStepLessonFlow(m: MissionData): LessonFlowData {
     let rIdx = 0;
     while (rawTasks.length < 10 && rIdx < reverseBank.length) {
       const r = reverseBank[rIdx++];
+      const okMsg = 'Отличен извод! Преминаваш напред.';
+      const disIdx = pickDisaster(rIdx);
       pushTask(
         `${m.id}_rev_${rIdx}`,
         r.prompt,
-        r.options,
+        wrapLegacyOptions(r.options, r.correct, correctStageIdx, disIdx, okMsg, r.hint),
         r.correct,
-        'Отличен извод! Преминаваш напред.',
+        okMsg,
         r.hint,
         correctStageIdx,
-        pickDisaster(rIdx)
+        disIdx
       );
     }
 
-    // Safety pad (guaranteed unique wording and non-spoiler hint)
     let pad = 0;
     while (rawTasks.length < 10) {
       const src = m.quiz[pad % m.quiz.length];
+      const okMsg = 'Отлично потвърждение!';
+      const wrongHint = pickGenericHint(`${m.id}_deep_${pad}`);
+      const disIdx = pickDisaster(pad);
       pushTask(
         `${m.id}_deep_${pad}`,
         `Финален щрих (${pad + 1}): ${stripEmojis(src.q)}`,
-        src.options,
+        wrapLegacyOptions(src.options, src.correct, correctStageIdx, disIdx, okMsg, wrongHint),
         src.correct,
-        'Отлично потвърждение!',
-        pickGenericHint(`${m.id}_deep_${pad}`),
+        okMsg,
+        wrongHint,
         correctStageIdx,
-        pickDisaster(pad)
+        disIdx
       );
       pad++;
     }

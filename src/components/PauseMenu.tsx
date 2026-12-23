@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Play, RotateCcw, Home, GraduationCap, BookOpen, Award, Menu } from 'lucide-react';
+import { Play, RotateCcw, Home, GraduationCap, BookOpen, Award, Menu, Glasses } from 'lucide-react';
 import {
   GRADE_LEVELS,
   calculateAverageGrade,
@@ -7,7 +7,14 @@ import {
   getGradeLabel,
   groupMissionsByEpisode,
 } from '../game/rules';
-import type { EpisodeData, GradeLevel, LessonGrade, MissionData, MissionId } from '../game/types';
+import type {
+  EpisodeData,
+  GradeLevel,
+  LessonGrade,
+  MissionData,
+  MissionId,
+  StereoMode,
+} from '../game/types';
 
 interface PauseMenuProps {
   episodes: EpisodeData[];
@@ -16,6 +23,10 @@ interface PauseMenuProps {
   completedMissions: MissionId[];
   gradebook: Partial<Record<MissionId, LessonGrade>>;
   initialTab?: 'missions' | 'gradebook';
+  stereoMode: StereoMode;
+  stereoDepth: number;
+  onChangeStereoMode: (mode: StereoMode) => void;
+  onChangeStereoDepth: (depth: number) => void;
   onResume: () => void;
   onRestart: () => void;
   onTitle: () => void;
@@ -29,6 +40,10 @@ export function PauseMenu({
   completedMissions,
   gradebook,
   initialTab = 'missions',
+  stereoMode,
+  stereoDepth,
+  onChangeStereoMode,
+  onChangeStereoDepth,
   onResume,
   onRestart,
   onTitle,
@@ -291,6 +306,52 @@ export function PauseMenu({
               </div>
             </div>
           )}
+        </div>
+
+        {/* 3D Glasses & Depth Calibration Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-cyan-400/20 bg-slate-950/65 px-6 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-cyan-300 uppercase">
+              <Glasses className="h-4 w-4" aria-hidden="true" />
+              3D Режим:
+            </span>
+            {(
+              [
+                { id: '2d', label: '2D' },
+                { id: 'sbs', label: 'RealD SBS 3D' },
+                { id: 'anaglyph', label: 'Red / Cyan' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                data-testid={`pause-stereo-${opt.id}`}
+                onClick={() => onChangeStereoMode(opt.id)}
+                className={`cursor-pointer rounded-lg border px-3 py-1 text-xs font-bold transition-colors ${
+                  stereoMode === opt.id
+                    ? 'border-cyan-300 bg-cyan-400 text-slate-950'
+                    : 'border-white/15 bg-slate-900/70 text-slate-200 hover:border-cyan-400/50'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <label className="flex items-center gap-3 text-xs font-bold text-slate-200">
+            <span className="whitespace-nowrap text-cyan-200">3D Дълбочина</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={stereoDepth}
+              data-testid="stereo-depth-slider"
+              onChange={(e) => onChangeStereoDepth(Number(e.target.value))}
+              className="h-1.5 w-36 cursor-pointer accent-cyan-400"
+            />
+            <span className="font-mono-tabular w-9 text-right text-cyan-300">{stereoDepth}%</span>
+          </label>
         </div>
 
         {/* Footer */}
